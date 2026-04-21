@@ -8,21 +8,19 @@ Permission model summary:
 """
 
 import os
-
 import shutil
-from uuid import uuid4
-
 from typing import Annotated, List
+from uuid import uuid4
 
 from fastapi import (
     APIRouter,
     Depends,
-    HTTPException,
-    Query,
-    status,
-    UploadFile,
     File,
     Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +29,7 @@ from app.core.roles import AdminPermission, UserRole
 from app.db.session import get_db
 from app.models import User
 from app.models.user import SchoolNews
+from app.schemas.news import NewsCreate, NewsResponse
 from app.schemas.user import (
     PermissionGrant,
     UserCreate,
@@ -39,9 +38,7 @@ from app.schemas.user import (
     UserUpdate,
     UserWithPermissions,
 )
-
-from app.schemas.news import NewsCreate, NewsResponse
-from app.services import user_service, news_service
+from app.services import news_service, user_service
 
 router = APIRouter()
 
@@ -90,9 +87,10 @@ async def admin_list_users(
     size: int = Query(20, ge=1, le=100),
     role: UserRole | None = None,
     search: str | None = None,
+    grade: str | None = None,  # <-- добавить
 ) -> UserListResponse:
     items, total = await user_service.list_users(
-        db, page=page, size=size, role=role, search=search
+        db, page=page, size=size, role=role, search=search, grade=grade  # <-- передать
     )
     return UserListResponse(
         items=[UserRead.model_validate(u) for u in items],
@@ -228,6 +226,7 @@ async def admin_update_user(
         role=payload.role,
         is_active=payload.is_active,
         password=payload.password,
+        grade=payload.grade,
     )
 
     return await user_service.get_user_by_id(db, user_id)

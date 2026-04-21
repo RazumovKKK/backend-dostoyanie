@@ -1,16 +1,24 @@
 """Trial status and parent-child registration endpoints."""
+
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser
 from app.core.roles import UserRole
 from app.db.session import get_db
+from app.models import ParentChild
 from app.schemas.user import ChildListItem
 from app.services import user_service
 
 router = APIRouter()
+
+
+class LinkChildrenRequest(BaseModel):
+    child_ids: list[int]
 
 
 # ---------- Trial status ----------
@@ -128,24 +136,21 @@ async def get_my_children(
 
 @router.post("/my-children/link", response_model=list[ChildListItem])
 async def link_children(
-    child_ids: list[int],
+    payload: LinkChildrenRequest,  # <-- было child_ids: list[int]
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """
-    Allow a parent to link additional children after registration.
-    Accepts a list of child user IDs.
-    """
     if current_user.role != UserRole.PARENT:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only parents can link children",
         )
 
-    await user_service.link_parent_to_children(db, current_user, child_ids)
+    await user_service.link_parent_to_children(
+        db, current_user, payload.child_ids
+    )  # <-- payload.child_ids
     await db.commit()
 
-    # Return updated list
     children = await user_service.get_children_of_parent(db, current_user.id)
     result = []
     for child in children:
@@ -159,3 +164,30 @@ async def link_children(
                 )
             )
     return result
+
+
+@router.delete("/my-children/{child_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unlink_child(
+    child_id: int,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Remove a parent-child link."""
+    if current_user.role != UserRole.PARENT:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only parents can unlink children",
+        )
+
+    result = await db.execute(
+        delete(ParentChild).where(
+            ParentChild.parent_id == current_user.id,
+            ParentChild.child_id == child_id,
+        )
+    )
+    if result.rowcount == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Link not found",
+        )
+    await db.commit()
