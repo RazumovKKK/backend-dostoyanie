@@ -52,16 +52,33 @@ async def list_users(
     size: int = 20,
     role: Optional[UserRole] = None,
     search: Optional[str] = None,
-    grade: Optional[str] = None,  # <-- добавить
+    grade: Optional[str] = None,
+    roles: Optional[list[UserRole]] = None,
+    user_ids: Optional[list[int]] = None,
 ) -> tuple[list[User], int]:
     stmt = select(User).options(selectinload(User.profile))
     count_stmt = select(func.count(User.id))
 
+    # Single role filter
     if role is not None:
         stmt = stmt.where(User.role == role)
         count_stmt = count_stmt.where(User.role == role)
+    # Multiple roles filter
+    elif roles is not None:
+        stmt = stmt.where(User.role.in_(roles))
+        count_stmt = count_stmt.where(User.role.in_(roles))
+
+    # Restrict to specific user IDs
+    if user_ids is not None:
+        if not user_ids:
+            return [], 0
+        stmt = stmt.where(User.id.in_(user_ids))
+        count_stmt = count_stmt.where(User.id.in_(user_ids))
+
+    need_profile_join = False
 
     if search:
+        need_profile_join = True
         pattern = f"%{search.lower()}%"
         stmt = stmt.join(Profile, isouter=True).where(
             (func.lower(User.email).like(pattern))
@@ -72,11 +89,9 @@ async def list_users(
             | (func.lower(Profile.full_name).like(pattern))
         )
 
-    # --- добавить этот блок ---
     if grade:
         pattern_grade = f"%{grade.lower()}%"
-        if search:
-            # Profile уже join-нут выше
+        if need_profile_join:
             stmt = stmt.where(func.lower(Profile.grade).like(pattern_grade))
             count_stmt = count_stmt.where(func.lower(Profile.grade).like(pattern_grade))
         else:
@@ -86,7 +101,71 @@ async def list_users(
             count_stmt = count_stmt.join(Profile, isouter=True).where(
                 func.lower(Profile.grade).like(pattern_grade)
             )
-    # --- конец блока ---
+
+    total = (await db.execute(count_stmt)).scalar_one()
+    stmt = stmt.order_by(User.id.desc()).offset((page - 1) * size).limit(size)
+    result = await db.execute(stmt)
+    return list(result.scalars().unique().all()), total
+
+
+async def list_users_mixed(
+    db: AsyncSession,
+    page: int = 1,
+    size: int = 20,
+    search: Optional[str] = None,
+    grade: Optional[str] = None,
+    roles: Optional[list[UserRole]] = None,
+    extra_user_ids: Optional[list[int]] = None,
+) -> tuple[list[User], int]:
+    """
+    List users that match ANY of: given roles OR given user IDs.
+    Used for parents who need to see staff + their linked children.
+    """
+    from sqlalchemy import or_
+
+    stmt = select(User).options(selectinload(User.profile))
+    count_stmt = select(func.count(User.id))
+
+    # Build OR condition: role in roles OR id in extra_user_ids
+    conditions = []
+    if roles:
+        conditions.append(User.role.in_(roles))
+    if extra_user_ids:
+        conditions.append(User.id.in_(extra_user_ids))
+
+    if conditions:
+        combined = or_(*conditions)
+        stmt = stmt.where(combined)
+        count_stmt = count_stmt.where(combined)
+    else:
+        return [], 0
+
+    need_profile_join = False
+
+    if search:
+        need_profile_join = True
+        pattern = f"%{search.lower()}%"
+        stmt = stmt.join(Profile, isouter=True).where(
+            (func.lower(User.email).like(pattern))
+            | (func.lower(Profile.full_name).like(pattern))
+        )
+        count_stmt = count_stmt.join(Profile, isouter=True).where(
+            (func.lower(User.email).like(pattern))
+            | (func.lower(Profile.full_name).like(pattern))
+        )
+
+    if grade:
+        pattern_grade = f"%{grade.lower()}%"
+        if need_profile_join:
+            stmt = stmt.where(func.lower(Profile.grade).like(pattern_grade))
+            count_stmt = count_stmt.where(func.lower(Profile.grade).like(pattern_grade))
+        else:
+            stmt = stmt.join(Profile, isouter=True).where(
+                func.lower(Profile.grade).like(pattern_grade)
+            )
+            count_stmt = count_stmt.join(Profile, isouter=True).where(
+                func.lower(Profile.grade).like(pattern_grade)
+            )
 
     total = (await db.execute(count_stmt)).scalar_one()
     stmt = stmt.order_by(User.id.desc()).offset((page - 1) * size).limit(size)
