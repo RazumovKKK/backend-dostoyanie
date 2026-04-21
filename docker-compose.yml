@@ -47,23 +47,23 @@ services:
     networks:
       - eduplatform
 
-  nginx:
-    image: nginx:1.27-alpine
-    container_name: eduplatform_nginx
-    restart: unless-stopped
-    depends_on:
-      - api
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/conf.d:/etc/nginx/conf.d:ro
-      - ./nginx/certs:/etc/nginx/certs:ro
-    networks:
-      - eduplatform
-    profiles:
-      - with-nginx
+  # nginx:
+  #   image: nginx:1.27-alpine
+  #   container_name: eduplatform_nginx
+  #   restart: unless-stopped
+  #   depends_on:
+  #     - api
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+  #     - ./nginx/conf.d:/etc/nginx/conf.d:ro
+  #     - ./nginx/certs:/etc/nginx/certs:ro
+  #   networks:
+  #     - eduplatform
+  #   profiles:
+  #     - with-nginx
 
 volumes:
   pgdata:
