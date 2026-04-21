@@ -1,0 +1,73 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: eduplatform_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-eduplatform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eduplatform}
+      POSTGRES_DB: ${POSTGRES_DB:-eduplatform}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-eduplatform} -d ${POSTGRES_DB:-eduplatform}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - eduplatform
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: eduplatform_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-eduplatform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eduplatform}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-eduplatform}
+      SECRET_KEY: ${SECRET_KEY:-change_me_please_to_a_long_random_string}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-1440}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-30}
+      FIRST_SUPERADMIN_EMAIL: ${FIRST_SUPERADMIN_EMAIL:-admin@eduplatform.local}
+      FIRST_SUPERADMIN_PASSWORD: ${FIRST_SUPERADMIN_PASSWORD:-ChangeMe123!}
+      FIRST_SUPERADMIN_FULL_NAME: ${FIRST_SUPERADMIN_FULL_NAME:-Главный администратор}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+    ports:
+      - "${API_HOST_PORT:-8000}:8000"
+    networks:
+      - eduplatform
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: eduplatform_nginx
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    networks:
+      - eduplatform
+    profiles:
+      - with-nginx
+
+volumes:
+  pgdata:
+
+networks:
+  eduplatform:
+    driver: bridge
