@@ -52,6 +52,7 @@ async def list_users(
     size: int = 20,
     role: Optional[UserRole] = None,
     search: Optional[str] = None,
+    grade: Optional[str] = None,  # <-- добавить
 ) -> tuple[list[User], int]:
     stmt = select(User).options(selectinload(User.profile))
     count_stmt = select(func.count(User.id))
@@ -70,6 +71,22 @@ async def list_users(
             (func.lower(User.email).like(pattern))
             | (func.lower(Profile.full_name).like(pattern))
         )
+
+    # --- добавить этот блок ---
+    if grade:
+        pattern_grade = f"%{grade.lower()}%"
+        if search:
+            # Profile уже join-нут выше
+            stmt = stmt.where(func.lower(Profile.grade).like(pattern_grade))
+            count_stmt = count_stmt.where(func.lower(Profile.grade).like(pattern_grade))
+        else:
+            stmt = stmt.join(Profile, isouter=True).where(
+                func.lower(Profile.grade).like(pattern_grade)
+            )
+            count_stmt = count_stmt.join(Profile, isouter=True).where(
+                func.lower(Profile.grade).like(pattern_grade)
+            )
+    # --- конец блока ---
 
     total = (await db.execute(count_stmt)).scalar_one()
     stmt = stmt.order_by(User.id.desc()).offset((page - 1) * size).limit(size)
@@ -146,12 +163,12 @@ async def update_user(
     role: Optional[UserRole] = None,
     is_active: Optional[bool] = None,
     password: Optional[str] = None,
+    grade: Optional[str] = None,
 ) -> User:
     if email is not None:
         user.email = email.lower()
     if role is not None and role != user.role:
         user.role = role
-        # Reset permissions on role change
         await db.execute(
             AdminPermissionGrant.__table__.delete().where(
                 AdminPermissionGrant.user_id == user.id
@@ -163,6 +180,8 @@ async def update_user(
         user.is_active = is_active
     if password is not None:
         user.hashed_password = hash_password(password)
+    if grade is not None and user.profile:
+        user.profile.grade = grade
 
     await db.commit()
     await db.refresh(user, attribute_names=["profile", "admin_permissions"])
