@@ -26,24 +26,115 @@ async def list_users(
     size: int = Query(20, ge=1, le=100),
     role: Optional[UserRole] = None,
     search: Optional[str] = None,
+    grade: Optional[str] = None,
 ) -> UserListResponse:
     """
-    Directory of users.
-
-    Non-admin users see only teachers (for the directory) — students/parents
-    don't need to see every account. Admin-tier users see everyone.
+    Directory of users with role-based visibility:
+      - Admin/Deputy/Superadmin: see everyone
+      - Teacher: students, novices, teachers, admins
+      - Parent: teachers, admins, and their own linked children
+      - Student/Novice: teachers only
     """
-    if current_user.role not in (
+    is_admin_tier = current_user.role in (
         UserRole.ADMIN,
         UserRole.DEPUTY_ADMIN,
         UserRole.SUPERADMIN,
-    ):
-        # restrict to teachers for non-admins
-        role = UserRole.TEACHER
-
-    items, total = await user_service.list_users(
-        db, page=page, size=size, role=role, search=search
     )
+
+    if is_admin_tier:
+        # Admins see everyone, respect filters as-is
+        items, total = await user_service.list_users(
+            db, page=page, size=size, role=role, search=search, grade=grade
+        )
+
+    elif current_user.role == UserRole.TEACHER:
+        # Teachers see: students, novices, teachers, admins
+        allowed_roles = [
+            UserRole.STUDENT,
+            UserRole.NOVICE,
+            UserRole.TEACHER,
+            UserRole.ADMIN,
+            UserRole.DEPUTY_ADMIN,
+            UserRole.SUPERADMIN,
+        ]
+        if role and role in allowed_roles:
+            items, total = await user_service.list_users(
+                db, page=page, size=size, role=role, search=search, grade=grade
+            )
+        elif role and role not in allowed_roles:
+            items, total = [], 0
+        else:
+            items, total = await user_service.list_users(
+                db,
+                page=page,
+                size=size,
+                search=search,
+                grade=grade,
+                roles=allowed_roles,
+            )
+
+    elif current_user.role == UserRole.PARENT:
+        # Parents see: teachers + admins + their own linked children
+        # Step 1: get teachers & admins
+        staff_roles = [
+            UserRole.TEACHER,
+            UserRole.ADMIN,
+            UserRole.DEPUTY_ADMIN,
+            UserRole.SUPERADMIN,
+        ]
+
+        if role and role in staff_roles:
+            items, total = await user_service.list_users(
+                db, page=page, size=size, role=role, search=search, grade=grade
+            )
+        elif (
+            role
+            and role not in staff_roles
+            and role not in (UserRole.STUDENT, UserRole.NOVICE)
+        ):
+            items, total = [], 0
+        else:
+            # Get linked children IDs
+            children = await user_service.get_children_of_parent(db, current_user.id)
+            child_ids = [c.id for c in children]
+
+            # If filtering by student/novice role, only show linked children
+            if role in (UserRole.STUDENT, UserRole.NOVICE):
+                items, total = await user_service.list_users(
+                    db,
+                    page=page,
+                    size=size,
+                    role=role,
+                    search=search,
+                    grade=grade,
+                    user_ids=child_ids,
+                )
+            else:
+                # No role filter — combine staff + linked children
+                items, total = await user_service.list_users_mixed(
+                    db,
+                    page=page,
+                    size=size,
+                    search=search,
+                    grade=grade,
+                    roles=staff_roles,
+                    extra_user_ids=child_ids,
+                )
+
+    else:
+        # Student / Novice — teachers only
+        if role and role != UserRole.TEACHER:
+            items, total = [], 0
+        else:
+            items, total = await user_service.list_users(
+                db,
+                page=page,
+                size=size,
+                role=UserRole.TEACHER,
+                search=search,
+                grade=grade,
+            )
+
     return UserListResponse(
         items=[UserRead.model_validate(u) for u in items],
         total=total,
@@ -70,16 +161,49 @@ async def get_user(
         UserRole.DEPUTY_ADMIN,
         UserRole.SUPERADMIN,
     )
-    if (
-        not is_admin_tier
-        and user.id != current_user.id
-        and user.role != UserRole.TEACHER
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not allowed to view this profile",
-        )
-    return user
+
+    # Self — always allowed
+    if user.id == current_user.id:
+        return user
+
+    # Admins — see everyone
+    if is_admin_tier:
+        return user
+
+    # Teachers — see students, novices, other teachers, admins
+    if current_user.role == UserRole.TEACHER:
+        if user.role in (
+            UserRole.STUDENT,
+            UserRole.NOVICE,
+            UserRole.TEACHER,
+            UserRole.ADMIN,
+            UserRole.DEPUTY_ADMIN,
+            UserRole.SUPERADMIN,
+        ):
+            return user
+
+    # Parents — see teachers, admins, and their own linked children
+    if current_user.role == UserRole.PARENT:
+        if user.role in (
+            UserRole.TEACHER,
+            UserRole.ADMIN,
+            UserRole.DEPUTY_ADMIN,
+            UserRole.SUPERADMIN,
+        ):
+            return user
+        # Check if this user is a linked child
+        children = await user_service.get_children_of_parent(db, current_user.id)
+        if user.id in [c.id for c in children]:
+            return user
+
+    # Students/Novices — see teachers only
+    if user.role == UserRole.TEACHER:
+        return user
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Not allowed to view this profile",
+    )
 
 
 @router.get("/{user_id}/parents", response_model=list[UserRead])
