@@ -1,0 +1,22 @@
+stages:
+  - deploy
+
+deploy:
+  stage: deploy
+  tags:
+    - prod-shell
+  resource_group: backend-production
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - docker network inspect eduplatform >/dev/null 2>&1 || docker network create eduplatform
+    - docker compose build
+    - docker compose up -d
+    # nginx uses a pre-built image (no `build:`), so `up -d` alone won't pick up
+    # changes to the bind-mounted nginx/conf.d/*.conf — compose only recreates
+    # containers whose tracked config (image/env/ports/volumes list) changed,
+    # and a mounted file's *content* isn't tracked. Reload explicitly instead
+    # of restarting, so this doesn't drop live connections.
+    - docker compose exec -T nginx nginx -s reload
+    - docker compose ps
+    - docker image prune -f
