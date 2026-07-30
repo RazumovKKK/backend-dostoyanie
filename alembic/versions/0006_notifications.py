@@ -12,7 +12,6 @@ down_revision = "0005_academic"
 branch_labels = None
 depends_on = None
 
-
 def upgrade() -> None:
     op.create_table(
         "notifications",
@@ -31,7 +30,6 @@ def upgrade() -> None:
     op.create_index(op.f("ix_notifications_user_id"), "notifications", ["user_id"])
     op.create_index("ix_notification_user_unread", "notifications", ["user_id", "is_read"])
     op.create_index("ix_notification_dedup", "notifications", ["user_id", "type", "dedup_key"])
-
 
 def downgrade() -> None:
     op.drop_table("notifications")

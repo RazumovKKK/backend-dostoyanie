@@ -14,7 +14,7 @@ from app.models.schedule import (
     Subject,
     TimePeriod,
     LessonSeries,
-    
+
 )
 from app.models.gradebook import (
     Grade,
@@ -37,7 +37,7 @@ from app.models.academic import (
 )
 from app.models.notifications import Notification, NotificationType
 from app.models.curriculum import CurriculumTopic
-from app.models.footer import FooterContent 
+from app.models.footer import FooterContent
 __all__ = [
     "User",
     "Profile",

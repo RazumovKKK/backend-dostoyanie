@@ -12,7 +12,6 @@ down_revision = "0004_gradebook"
 branch_labels = None
 depends_on = None
 
-
 def upgrade() -> None:
     op.create_table(
         "academic_years",
@@ -45,7 +44,6 @@ def upgrade() -> None:
     op.create_index(op.f("ix_academic_periods_year_id"), "academic_periods", ["year_id"])
     op.create_index(op.f("ix_academic_periods_starts_on"), "academic_periods", ["starts_on"])
     op.create_index(op.f("ix_academic_periods_ends_on"), "academic_periods", ["ends_on"])
-
 
 def downgrade() -> None:
     op.drop_table("academic_periods")

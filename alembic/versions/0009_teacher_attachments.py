@@ -12,7 +12,6 @@ down_revision = "0008_homework_folders"
 branch_labels = None
 depends_on = None
 
-
 def upgrade() -> None:
     op.add_column(
         "submission_attachments",
@@ -22,7 +21,6 @@ def upgrade() -> None:
         "fk_submission_attachment_uploaded_by", "submission_attachments",
         "users", ["uploaded_by_id"], ["id"], ondelete="SET NULL",
     )
-
 
 def downgrade() -> None:
     op.drop_constraint("fk_submission_attachment_uploaded_by", "submission_attachments", type_="foreignkey")

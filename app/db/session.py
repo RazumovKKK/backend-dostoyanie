@@ -6,10 +6,8 @@ from sqlalchemy.orm import DeclarativeBase
 
 from app.core.config import settings
 
-
 class Base(DeclarativeBase):
     """Declarative base for all ORM models."""
-
 
 engine = create_async_engine(
     settings.database_url,
@@ -24,7 +22,6 @@ AsyncSessionLocal = async_sessionmaker(
     expire_on_commit=False,
     autoflush=False,
 )
-
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency that yields a transactional session."""

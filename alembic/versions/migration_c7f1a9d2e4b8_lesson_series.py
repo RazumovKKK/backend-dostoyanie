@@ -11,12 +11,10 @@ if that's still head, use it; otherwise point this at whatever is current.
 from alembic import op
 import sqlalchemy as sa
 
-
 revision = "c7f1a9d2e4b8"
-down_revision = "0003_schedule"  # <-- VERIFY this is your current head
+down_revision = "0003_schedule"
 branch_labels = None
 depends_on = None
-
 
 def upgrade() -> None:
     op.create_table(
@@ -88,7 +86,6 @@ def upgrade() -> None:
         ["id"],
         ondelete="SET NULL",
     )
-
 
 def downgrade() -> None:
     op.drop_constraint("fk_lessons_series_id", "lessons", type_="foreignkey")

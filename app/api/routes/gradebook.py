@@ -32,16 +32,10 @@ from app.services import (
 )
 from sqlalchemy.orm import selectinload
 
-
-
 router = APIRouter()
-
-
-# ── helpers ─────────────────────────────────────────────────────────
 
 def _is_admin(user) -> bool:
     return user.role in (UserRole.ADMIN, UserRole.DEPUTY_ADMIN, UserRole.SUPERADMIN)
-
 
 async def _lesson_or_404(db, lesson_id: int) -> Lesson:
     lesson = await db.get(
@@ -60,13 +54,10 @@ def _assert_teacher_owns_lesson(user, lesson: Lesson):
             "Учитель может вести журнал только своих уроков.",
         )
 
-
-# ── Grades ──────────────────────────────────────────────────────────
-
 @router.post("/grades", response_model=GradeRead, status_code=status.HTTP_201_CREATED)
 async def create_grade(
     payload: GradeCreate,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     lesson = await _lesson_or_404(db, payload.lesson_id)
@@ -80,12 +71,11 @@ async def create_grade(
     )
     return g
 
-
 @router.patch("/grades/{grade_id}", response_model=GradeRead)
 async def update_grade(
     grade_id: int,
     payload: GradeUpdate,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     g = await gradebook_service.get_grade(db, grade_id)
@@ -95,11 +85,10 @@ async def update_grade(
     _assert_teacher_owns_lesson(current_user, lesson)
     return await gradebook_service.update_grade(db, g, **payload.model_dump(exclude_unset=True))
 
-
 @router.delete("/grades/{grade_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_grade(
     grade_id: int,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     g = await gradebook_service.get_grade(db, grade_id)
@@ -108,7 +97,6 @@ async def delete_grade(
     lesson = await _lesson_or_404(db, g.lesson_id)
     _assert_teacher_owns_lesson(current_user, lesson)
     await gradebook_service.delete_grade(db, g)
-
 
 @router.get("/lessons/{lesson_id}/grades", response_model=list[GradeRead])
 async def grades_for_lesson(
@@ -119,14 +107,13 @@ async def grades_for_lesson(
     await _lesson_or_404(db, lesson_id)
     return await gradebook_service.list_grades_for_lesson(db, lesson_id)
 
-
 @router.get("/students/{student_id}/grades", response_model=list[GradeRead])
 async def grades_for_student(
     student_id: int,
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    # Student: only their own; parent: only their children; teacher/admin: allowed.
+
     if current_user.role in (UserRole.STUDENT, UserRole.NOVICE):
         if student_id != current_user.id:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Только свои оценки.")
@@ -136,13 +123,10 @@ async def grades_for_student(
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Только оценки своих детей.")
     return await gradebook_service.list_grades_for_student(db, student_id)
 
-
-# ── Attendance ──────────────────────────────────────────────────────
-
 @router.put("/attendance", response_model=AttendanceRead)
 async def upsert_attendance(
     payload: AttendanceUpsert,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     lesson = await _lesson_or_404(db, payload.lesson_id)
@@ -157,10 +141,9 @@ async def upsert_attendance(
         db, created_by_id=current_user.id, **payload.model_dump()
     )
 
-
 @router.delete("/attendance", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_attendance(
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
     lesson_id: int = Query(...),
     student_id: int = Query(...),
@@ -168,7 +151,6 @@ async def delete_attendance(
     lesson = await _lesson_or_404(db, lesson_id)
     _assert_teacher_owns_lesson(current_user, lesson)
     await gradebook_service.delete_attendance(db, lesson_id, student_id)
-
 
 @router.get("/lessons/{lesson_id}/attendance", response_model=list[AttendanceRead])
 async def attendance_for_lesson(
@@ -179,14 +161,11 @@ async def attendance_for_lesson(
     await _lesson_or_404(db, lesson_id)
     return await gradebook_service.list_attendance_for_lesson(db, lesson_id)
 
-
-# ── Homework materials ──────────────────────────────────────────────
-
 @router.post("/homework/{homework_id}/materials", response_model=HomeworkMaterialRead, status_code=201)
 async def add_material(
     homework_id: int,
     payload: HomeworkMaterialCreate,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     hw = await db.get(Homework, homework_id)
@@ -196,14 +175,13 @@ async def add_material(
     _assert_teacher_owns_lesson(current_user, lesson)
     return await gradebook_service.add_material(db, homework_id=homework_id, **payload.model_dump())
 
-
 @router.post(
     "/homework/{homework_id}/materials/upload",
     response_model=HomeworkMaterialRead, status_code=201,
 )
 async def upload_material(
     homework_id: int,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
     file: UploadFile = File(...),
     title: str = Query(...),
@@ -229,7 +207,6 @@ async def upload_material(
         size_bytes=size or 0,
     )
 
-
 @router.get("/homework/{homework_id}/materials", response_model=list[HomeworkMaterialRead])
 async def list_materials(
     homework_id: int,
@@ -238,19 +215,15 @@ async def list_materials(
 ):
     return await gradebook_service.list_materials(db, homework_id)
 
-
 @router.delete("/materials/{material_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_material(
     material_id: int,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     ok = await gradebook_service.delete_material(db, material_id)
     if not ok:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Материал не найден")
-
-
-# ── Homework submissions ────────────────────────────────────────────
 
 @router.post("/submissions", response_model=SubmissionRead, status_code=201)
 async def submit_homework(
@@ -258,7 +231,7 @@ async def submit_homework(
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    # Only a student/novice can submit, and only for themselves.
+
     if current_user.role not in (UserRole.STUDENT, UserRole.NOVICE):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Сдавать работу может только ученик.")
 
@@ -271,7 +244,6 @@ async def submit_homework(
     if profile is None or profile.class_group_id != lesson.group_id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Это задание не для вашего класса.")
 
-    # Submitting/resubmitting is not allowed after the deadline.
     if hw.due_date is not None and hw.due_date < date_cls.today():
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Срок сдачи прошёл — работу сдать нельзя.")
 
@@ -288,7 +260,6 @@ async def submit_homework(
         category=hw.category,
     )
     return sub
-
 
 async def _assert_can_annotate_submission(current_user, db, submission_id: int):
     """
@@ -308,7 +279,6 @@ async def _assert_can_annotate_submission(current_user, db, submission_id: int):
             return sub
     raise HTTPException(status.HTTP_403_FORBIDDEN, "Недостаточно прав.")
 
-
 @router.post(
     "/submissions/{submission_id}/attachments/link",
     response_model=SubmissionAttachmentRead, status_code=201,
@@ -324,7 +294,6 @@ async def add_submission_link(
         db, submission_id=submission_id, external_url=payload.external_url,
         kind=payload.kind, uploaded_by_id=current_user.id,
     )
-
 
 @router.post(
     "/submissions/{submission_id}/attachments",
@@ -353,7 +322,6 @@ async def upload_submission_attachment(
         uploaded_by_id=current_user.id,
     )
 
-
 @router.delete("/submission-attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_submission_attachment(
     attachment_id: int,
@@ -367,11 +335,10 @@ async def delete_submission_attachment(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Не ваше вложение.")
     await gradebook_service.delete_submission_attachment_row(db, att)
 
-
 @router.get("/homework/{homework_id}/submissions", response_model=list[SubmissionRead])
 async def submissions_for_homework(
     homework_id: int,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     hw = await db.get(Homework, homework_id)
@@ -381,12 +348,11 @@ async def submissions_for_homework(
     _assert_teacher_owns_lesson(current_user, lesson)
     return await gradebook_service.list_submissions_for_homework(db, homework_id)
 
-
 @router.patch("/submissions/{submission_id}", response_model=SubmissionRead)
 async def grade_submission(
     submission_id: int,
     payload: SubmissionGrade,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     sub = await gradebook_service.get_submission(db, submission_id)
@@ -410,13 +376,10 @@ async def grade_submission(
         )
     return result
 
-
-# ── Summary ─────────────────────────────────────────────────────────
-
 @router.get("/homework/{homework_id}/summary", response_model=HomeworkSummary)
 async def homework_summary(
     homework_id: int,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     hw = await db.get(Homework, homework_id)
@@ -430,7 +393,7 @@ async def homework_summary(
 @router.get("/stats/class/{group_id}", response_model=ClassStats)
 async def class_statistics(
     group_id: int,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
     quarter_index: Optional[int] = Query(None, ge=1, le=4),
     range_start: Optional[date_cls] = Query(None),
@@ -466,9 +429,6 @@ async def class_statistics(
         quarter_index=quarter_index,
     )
 
-
-# ── Visibility lock ─────────────────────────────────────────────────
-
 async def _assert_can_view_student(current_user, db, student_id: int):
     """Self, parent of that child, teacher who teaches them, or admin-tier."""
     if _is_admin(current_user) or current_user.id == student_id:
@@ -484,7 +444,6 @@ async def _assert_can_view_student(current_user, db, student_id: int):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Только про своих детей.")
     raise HTTPException(status.HTTP_403_FORBIDDEN, "Недостаточно прав.")
 
-
 @router.get("/students/{student_id}/visibility-lock", response_model=VisibilityLockRead)
 async def get_visibility_lock(
     student_id: int,
@@ -496,7 +455,6 @@ async def get_visibility_lock(
     if lock is None:
         return VisibilityLockRead(student_id=student_id, level=VisibilityLockLevel.NONE)
     return lock
-
 
 @router.put("/students/{student_id}/visibility-lock", response_model=VisibilityLockRead)
 async def set_visibility_lock(
@@ -522,9 +480,6 @@ async def set_visibility_lock(
         reason=payload.reason, set_by_id=current_user.id,
     )
 
-
-# ── Diary feed ───────────────────────────────────────────────────────
-
 @router.get("/assignments", response_model=list[AssignmentFeedItem])
 async def list_assignments(
     current_user: CurrentUser,
@@ -537,7 +492,6 @@ async def list_assignments(
     target_id = student_id or current_user.id
     await _assert_can_view_student(current_user, db, target_id)
 
-    # The lock applies only to the student; parent/teacher/admin can always see it.
     if current_user.id == target_id:
         lock = await gradebook_service.get_visibility_lock(db, target_id)
         if lock is not None and lock.level == VisibilityLockLevel.FULL:
@@ -550,10 +504,9 @@ async def list_assignments(
         db, student_id=target_id, category=category, subject_id=subject_id, sort=sort,
     )
 
-
 @router.get("/teacher/students", response_model=list[TeacherStudentOverview])
 async def teacher_students_overview(
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
     group_id: int = Query(...),
     category: Optional[str] = Query(None),
@@ -564,11 +517,10 @@ async def teacher_students_overview(
         db, group_id=group_id, teacher_id=teacher_id, category=category, search=search,
     )
 
-
 @router.get("/teacher/students/{student_id}/assignments", response_model=list[AssignmentFeedItem])
 async def teacher_student_assignments(
     student_id: int,
-    current_user: Annotated["User", Depends(require_admin_or_teacher())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
     category: Optional[str] = Query(None),
     subject_id: Optional[int] = Query(None),
@@ -581,9 +533,6 @@ async def teacher_student_assignments(
         teacher_id=teacher_id, sort=sort,
     )
 
-
-# ── File downloads (proxy-streamed from MinIO, permission-checked) ────
-
 def _content_disposition(filename: Optional[str], disposition: str = "inline") -> str:
     """
     Build an HTTP-safe Content-Disposition header.
@@ -595,7 +544,6 @@ def _content_disposition(filename: Optional[str], disposition: str = "inline") -
     ascii_name = name.encode("ascii", "ignore").decode("ascii") or "file"
     return f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
 
-
 async def _stream_key(storage_key: Optional[str], filename: Optional[str]):
     if not storage_key:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Файл не найден")
@@ -606,7 +554,6 @@ async def _stream_key(storage_key: Optional[str], filename: Optional[str]):
     headers = {"Content-Disposition": _content_disposition(filename)}
     return StreamingResponse(chunks, media_type=content_type or "application/octet-stream", headers=headers)
 
-
 async def _class_group_ids_for_user(current_user, db) -> set[int]:
     """Class groups this user may see materials for (student: own class; parent: children's classes)."""
     if current_user.role in (UserRole.STUDENT, UserRole.NOVICE):
@@ -616,7 +563,6 @@ async def _class_group_ids_for_user(current_user, db) -> set[int]:
         children = await user_service.get_children_of_parent(db, current_user.id)
         return {c.profile.class_group_id for c in children if c.profile and c.profile.class_group_id}
     return set()
-
 
 @router.get("/files/materials/{material_id}")
 async def download_material(
@@ -641,7 +587,6 @@ async def download_material(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Недостаточно прав.")
 
     return await _stream_key(material.storage_key, material.filename)
-
 
 @router.get("/files/submission-attachments/{attachment_id}")
 async def download_submission_attachment(

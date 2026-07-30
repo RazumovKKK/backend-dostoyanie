@@ -21,56 +21,48 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
 
-
 class WorkCategory(str, Enum):
     """Category of work a grade is given for."""
-    CLASSWORK = "classwork"      # classwork
-    HOMEWORK = "homework"        # homework
-    CONTROL = "control"          # test
-    SELFWORK = "selfwork"        # independent work
-    EXAM = "exam"                # exam
-    PROJECT = "project"          # project
-    QUIZ = "quiz"                # quiz
-    OTHER = "other"              # other
+    CLASSWORK = "classwork"
+    HOMEWORK = "homework"
+    CONTROL = "control"
+    SELFWORK = "selfwork"
+    EXAM = "exam"
+    PROJECT = "project"
+    QUIZ = "quiz"
+    OTHER = "other"
 
-
-# for SAEnum: store/read .value (lowercase), not the member name (uppercase)
 def _wc_values(enum_cls):
     return [e.value for e in enum_cls]
 
-
 class AttendanceStatus(str, Enum):
     """Attendance status for a specific lesson."""
-    PRESENT = "present"          # present
-    ABSENT = "absent"            # absent
-    LATE = "late"                # late
-    EXCUSED = "excused"          # excused
-
+    PRESENT = "present"
+    ABSENT = "absent"
+    LATE = "late"
+    EXCUSED = "excused"
 
 class SubmissionStatus(str, Enum):
     """Status of a student's homework submission."""
-    ASSIGNED = "assigned"        # assigned, not submitted yet
-    SUBMITTED = "submitted"      # submitted, awaiting review
-    GRADED = "graded"            # reviewed and graded
-    RETURNED = "returned"        # returned for revision
-
+    ASSIGNED = "assigned"
+    SUBMITTED = "submitted"
+    GRADED = "graded"
+    RETURNED = "returned"
 
 class AttachmentKind(str, Enum):
     """Attachment type - drives the icon/player on the frontend."""
     PHOTO = "photo"
     VIDEO = "video"
     PRESENTATION = "presentation"
-    AUDIO = "audio"               # voice message
+    AUDIO = "audio"
     FILE = "file"
     LINK = "link"
 
-
 class VisibilityLockLevel(str, Enum):
     """Access restriction for a student in the homework/classwork section."""
-    NONE = "none"        # no restrictions
-    PARTIAL = "partial"  # can see assignments but cannot submit
-    FULL = "full"        # section fully hidden
-
+    NONE = "none"
+    PARTIAL = "partial"
+    FULL = "full"
 
 class Grade(Base):
     """
@@ -101,11 +93,10 @@ class Grade(Base):
         SAEnum(WorkCategory, name="workcategory", native_enum=False, length=32, values_callable=_wc_values),
         nullable=False,
     )
-    value: Mapped[int] = mapped_column(SmallInteger, nullable=False)  # 1..5
+    value: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     attachment_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
 
-    # If the grade was set automatically for a submission, this links to it.
     submission_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("homework_submissions.id", ondelete="SET NULL"),
         nullable=True,
@@ -123,9 +114,8 @@ class Grade(Base):
         onupdate=func.now(), nullable=False,
     )
 
-    lesson: Mapped["Lesson"] = relationship("Lesson", foreign_keys=[lesson_id])  # noqa: F821
-    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])  # noqa: F821
-
+    lesson: Mapped["Lesson"] = relationship("Lesson", foreign_keys=[lesson_id])
+    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])
 
 class Attendance(Base):
     """
@@ -150,7 +140,7 @@ class Attendance(Base):
         SAEnum(AttendanceStatus, name="attendancestatus", native_enum=False, length=16),
         nullable=False,
     )
-    # Minutes late (for the LATE status), optional.
+
     late_minutes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     comment: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
@@ -165,9 +155,8 @@ class Attendance(Base):
         onupdate=func.now(), nullable=False,
     )
 
-    lesson: Mapped["Lesson"] = relationship("Lesson", foreign_keys=[lesson_id])  # noqa: F821
-    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])  # noqa: F821
-
+    lesson: Mapped["Lesson"] = relationship("Lesson", foreign_keys=[lesson_id])
+    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])
 
 class HomeworkMaterial(Base):
     """
@@ -192,13 +181,11 @@ class HomeworkMaterial(Base):
         ForeignKey("homework.id", ondelete="CASCADE"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
-    # "photo" | "video" | "presentation" | "audio" | "file" | "link" - icon on the frontend.
+
     kind: Mapped[str] = mapped_column(String(16), nullable=False, default="file")
 
-    url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)  # kind="link"
+    url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
 
-    # Uploaded file - a key in object storage (MinIO), not a public URL.
-    # Served only through the access-checking proxy endpoint (see download_url).
     storage_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     content_type: Mapped[Optional[str]] = mapped_column(String(127), nullable=True)
@@ -208,7 +195,7 @@ class HomeworkMaterial(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    homework: Mapped["Homework"] = relationship("Homework")  # noqa: F821
+    homework: Mapped["Homework"] = relationship("Homework")
 
     @property
     def download_url(self) -> Optional[str]:
@@ -216,7 +203,6 @@ class HomeworkMaterial(Base):
         if self.storage_key:
             return f"/api/v1/gradebook/files/materials/{self.id}"
         return None
-
 
 class HomeworkSubmission(Base):
     """
@@ -261,12 +247,11 @@ class HomeworkSubmission(Base):
         onupdate=func.now(), nullable=False,
     )
 
-    homework: Mapped["Homework"] = relationship("Homework")  # noqa: F821
-    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])  # noqa: F821
+    homework: Mapped["Homework"] = relationship("Homework")
+    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])
     attachments: Mapped[List["SubmissionAttachment"]] = relationship(
         "SubmissionAttachment", back_populates="submission", cascade="all, delete-orphan",
     )
-
 
 class SubmissionAttachment(Base):
     """
@@ -297,9 +282,6 @@ class SubmissionAttachment(Base):
     content_type: Mapped[Optional[str]] = mapped_column(String(127), nullable=True)
     size_bytes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
-    # Who attached it: usually the student (their submission); if a teacher
-    # left a voice/file comment during review, this is the teacher's id.
-    # Distinguishes "my files" from "teacher comment" on the frontend.
     uploaded_by_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -317,7 +299,6 @@ class SubmissionAttachment(Base):
         if self.storage_key:
             return f"/api/v1/gradebook/files/submission-attachments/{self.id}"
         return None
-
 
 class HomeworkVisibilityLock(Base):
     """
@@ -353,4 +334,4 @@ class HomeworkVisibilityLock(Base):
         onupdate=func.now(), nullable=False,
     )
 
-    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])  # noqa: F821
+    student: Mapped["User"] = relationship("User", foreign_keys=[student_id])

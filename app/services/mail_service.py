@@ -11,7 +11,6 @@ from app.core.config import settings
 
 logger = logging.getLogger("mail")
 
-
 def _send_sync(to: str, subject: str, body_text: str, link: str | None) -> bool:
     if not settings.SMTP_HOST:
         logger.info("[MAIL:log-only] to=%s subject=%s body=%s link=%s",
@@ -46,10 +45,9 @@ def _send_sync(to: str, subject: str, body_text: str, link: str | None) -> bool:
             server.sendmail(settings.SMTP_FROM, [to], msg.as_string())
         logger.info("[MAIL:sent] to=%s subject=%s", to, subject)
         return True
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.error("[MAIL:error] to=%s subject=%s err=%s", to, subject, exc)
         return False
-
 
 async def send_email(to: str, subject: str, body_text: str, link: str | None = None) -> bool:
     """Async wrapper: SMTP runs in a separate thread."""

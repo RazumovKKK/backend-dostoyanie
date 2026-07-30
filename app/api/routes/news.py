@@ -1,6 +1,5 @@
 "News routes: creating news items and fetching the news list."
 
-
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,7 +7,6 @@ from app.db.session import get_db
 from app.services import news_service
 
 router = APIRouter()
-
 
 @router.get("/news")
 async def get_news(
@@ -25,7 +23,6 @@ async def get_news(
         "size": size,
         "pages": (total + size - 1) // size,
     }
-
 
 @router.get("/news/{news_id}")
 async def get_new_by_id(db: AsyncSession = Depends(get_db), new_id: int = None):

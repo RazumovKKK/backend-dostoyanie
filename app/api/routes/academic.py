@@ -17,9 +17,6 @@ from app.services import academic_service
 
 router = APIRouter()
 
-
-# ── Years ───────────────────────────────────────────────────────────
-
 @router.get("/years", response_model=list[YearRead])
 async def list_years(
     current_user: CurrentUser,
@@ -27,14 +24,12 @@ async def list_years(
 ):
     return await academic_service.list_years(db)
 
-
 @router.get("/years/current", response_model=YearRead | None)
 async def current_year(
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await academic_service.get_current_year(db)
-
 
 @router.post(
     "/years", response_model=YearRead, status_code=status.HTTP_201_CREATED,
@@ -48,7 +43,6 @@ async def create_year(
         return await academic_service.create_year(db, **payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
-
 
 @router.patch(
     "/years/{year_id}", response_model=YearRead,
@@ -64,7 +58,6 @@ async def update_year(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Учебный год не найден")
     return await academic_service.update_year(db, year, **payload.model_dump(exclude_unset=True))
 
-
 @router.delete(
     "/years/{year_id}", status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_admin_tier())],
@@ -77,7 +70,6 @@ async def delete_year(
     if year is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Учебный год не найден")
     await academic_service.delete_year(db, year)
-
 
 @router.post(
     "/years/{year_id}/regenerate-holidays",
@@ -93,9 +85,6 @@ async def regenerate_holidays(
     n = await academic_service.regenerate_holidays(db, year)
     return {"generated": n}
 
-
-# ── Periods ─────────────────────────────────────────────────────────
-
 @router.post(
     "/years/{year_id}/periods", response_model=PeriodRead, status_code=201,
     dependencies=[Depends(require_admin_tier())],
@@ -109,7 +98,6 @@ async def add_period(
     if year is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Учебный год не найден")
     return await academic_service.add_period(db, year_id, **payload.model_dump())
-
 
 @router.patch(
     "/periods/{period_id}", response_model=PeriodRead,
@@ -125,7 +113,6 @@ async def update_period(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Период не найден")
     return await academic_service.update_period(db, p, **payload.model_dump(exclude_unset=True))
 
-
 @router.delete(
     "/periods/{period_id}", status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_admin_tier())],
@@ -138,9 +125,6 @@ async def delete_period(
     if p is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Период не найден")
     await academic_service.delete_period(db, p)
-
-
-# ── Non-working days for the schedule ────────────────────────────────────
 
 @router.get("/non-working-days", response_model=list[NonWorkingDay])
 async def non_working_days(

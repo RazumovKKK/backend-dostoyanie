@@ -17,7 +17,6 @@ oauth2_scheme = OAuth2PasswordBearer(
     auto_error=True,
 )
 
-
 async def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)],
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -50,9 +49,7 @@ async def get_current_user(
         raise credentials_exc
     return user
 
-
 CurrentUser = Annotated[User, Depends(get_current_user)]
-
 
 def require_roles(*allowed_roles: UserRole):
     """Guard an endpoint by one or more roles."""
@@ -66,7 +63,6 @@ def require_roles(*allowed_roles: UserRole):
         return user
 
     return _check
-
 
 def require_admin_tier():
     """Any admin-tier user (admin / deputy / superadmin)."""
@@ -106,10 +102,8 @@ def require_permission(permission: AdminPermission):
 
     return _check
 
-
 def require_superadmin():
     return require_roles(UserRole.SUPERADMIN)
-
 
 def require_active_trial_or_full_role():
     """
@@ -122,9 +116,9 @@ def require_active_trial_or_full_role():
 
     async def _check(user: CurrentUser) -> User:
         if user.role != UserRole.NOVICE:
-            return user  # full-role users always pass
+            return user
         if user.is_trial_active:
-            return user  # novice still within trial window
+            return user
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="trial_expired",

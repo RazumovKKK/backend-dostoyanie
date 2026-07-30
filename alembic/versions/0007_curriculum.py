@@ -12,7 +12,6 @@ down_revision = "0006_notifications"
 branch_labels = None
 depends_on = None
 
-
 def upgrade() -> None:
     op.create_table(
         "curriculum_topics",
@@ -32,7 +31,6 @@ def upgrade() -> None:
     op.create_index("ix_topic_parent", "curriculum_topics", ["parent_id"])
     op.create_index(op.f("ix_curriculum_topics_subject_id"), "curriculum_topics", ["subject_id"])
     op.create_index(op.f("ix_curriculum_topics_quarter_id"), "curriculum_topics", ["quarter_id"])
-
 
 def downgrade() -> None:
     op.drop_table("curriculum_topics")

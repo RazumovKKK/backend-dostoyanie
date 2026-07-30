@@ -33,10 +33,8 @@ from app.services import news_service, storage_service, user_service
 
 router = APIRouter()
 
-
 def _is_admin_tier(role: UserRole) -> bool:
     return role in (UserRole.ADMIN, UserRole.DEPUTY_ADMIN, UserRole.SUPERADMIN)
-
 
 def _ensure_can_act_on(actor: User, target_role: UserRole) -> None:
     if actor.role == UserRole.SUPERADMIN:
@@ -55,10 +53,6 @@ def _ensure_can_act_on(actor: User, target_role: UserRole) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Regular admins cannot manage other admin-tier accounts",
         )
-
-
-# ---------- User listing & lookup ----------
-
 
 @router.get(
     "/users",
@@ -83,7 +77,6 @@ async def admin_list_users(
         size=size,
     )
 
-
 @router.get(
     "/users/{user_id}",
     response_model=UserWithPermissions,
@@ -102,10 +95,6 @@ async def admin_get_user(
     perms = await user_service.get_user_permissions(db, user)
     data = UserRead.model_validate(user).model_dump()
     return UserWithPermissions(**data, permissions=sorted(perms, key=lambda p: p.value))
-
-
-# ---------- Create / update / delete ----------
-
 
 @router.post(
     "/users",
@@ -140,7 +129,6 @@ async def admin_create_user(
         is_active=payload.is_active,
     )
     return user
-
 
 @router.patch(
     "/users/{user_id}",
@@ -190,7 +178,6 @@ async def admin_update_user(
         subject_id=fields.get("subject_id", user.profile.subject_id if user.profile else None),
     )
 
-
 @router.delete(
     "/users/{user_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -216,10 +203,6 @@ async def admin_delete_user(
     _ensure_can_act_on(current_user, user.role)
     await user_service.delete_user(db, user)
 
-
-# ---------- Permission management ----------
-
-
 @router.get(
     "/permissions",
     response_model=List[str],
@@ -227,7 +210,6 @@ async def admin_delete_user(
 )
 async def list_available_permissions() -> List[str]:
     return [p.value for p in AdminPermission]
-
 
 @router.get(
     "/users/{user_id}/permissions",
@@ -245,7 +227,6 @@ async def get_user_permissions_endpoint(
         )
     perms = await user_service.get_user_permissions(db, user)
     return sorted(p.value for p in perms)
-
 
 @router.put(
     "/users/{user_id}/permissions",
@@ -286,10 +267,6 @@ async def set_user_permissions_endpoint(
     )
     return sorted(p.value for p in new_perms)
 
-
-# ---------- Add news of school ----------
-
-
 @router.post(
     "/add_news",
     response_model=NewsResponse,
@@ -311,9 +288,7 @@ async def add_news(
 
     path_to_file = None
     if image and image.filename:
-        # Store in object storage (MinIO) so the file survives deploys,
-        # instead of being wiped with the gitlab-runner work dir. Served
-        # publicly via /api/v1/media/... (keys prefixed with "news/").
+
         content_type = image.content_type or "application/octet-stream"
         key = storage_service.build_key("news", current_user.id, image.filename)
         await storage_service.upload_fileobj(
@@ -326,10 +301,6 @@ async def add_news(
 
     news = await news_service.create_news(db=db, news_data=news_data)
     return news
-
-
-# ---------- Delete news of school ----------
-
 
 @router.delete(
     "/news/{news_id}",

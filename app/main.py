@@ -29,19 +29,17 @@ import logging
 
 logger = logging.getLogger("startup")
 
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Initialize database on startup."""
     await init_db()
     try:
-        await ensure_bucket()                               # private homework bucket
-        await ensure_bucket(settings.S3_PUBLIC_BUCKET)      # public bucket: news / footer
-    except Exception:  # noqa: BLE001 — MinIO hiccup at boot shouldn't take the API down
+        await ensure_bucket()
+        await ensure_bucket(settings.S3_PUBLIC_BUCKET)
+    except Exception:
         logger.exception("Could not reach MinIO / ensure bucket exists at startup")
-    await start_scheduler()   # starts only if RUN_SCHEDULER=true
+    await start_scheduler()
     yield
-
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -112,11 +110,9 @@ app.include_router(
     tags=["media"],
 )
 
-
 @app.get("/health")
 async def health_check():
     return {"status": "ok"}
-
 
 @app.get("/")
 async def root():

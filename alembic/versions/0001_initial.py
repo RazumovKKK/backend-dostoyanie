@@ -15,7 +15,6 @@ down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-
 def upgrade() -> None:
     op.create_table(
         "users",
@@ -60,7 +59,6 @@ def upgrade() -> None:
         sa.UniqueConstraint("user_id", "permission", name="uq_admin_user_permission"),
     )
     op.create_index("ix_admin_permissions_user_id", "admin_permissions", ["user_id"])
-
 
 def downgrade() -> None:
     op.drop_index("ix_admin_permissions_user_id", table_name="admin_permissions")

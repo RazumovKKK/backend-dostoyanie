@@ -20,17 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Lesson, LessonSeries, TimePeriod
 
-# ──────────────────────────────────────────────────────────────────────
-#  Catalog CRUD — Subject, ClassGroup, TimePeriod
-#  (small wrappers; admin endpoints call these)
-# ──────────────────────────────────────────────────────────────────────
-
 async def list_subjects(db: AsyncSession, *, include_inactive: bool = False):
     stmt = select(Subject).order_by(Subject.name)
     if not include_inactive:
         stmt = stmt.where(Subject.is_active.is_(True))
     return list((await db.execute(stmt)).scalars().all())
-
 
 async def list_class_groups(db: AsyncSession, *, academic_year: Optional[str] = None):
     stmt = select(ClassGroup).order_by(ClassGroup.academic_year.desc(), ClassGroup.name)
@@ -38,15 +32,9 @@ async def list_class_groups(db: AsyncSession, *, academic_year: Optional[str] = 
         stmt = stmt.where(ClassGroup.academic_year == academic_year)
     return list((await db.execute(stmt)).scalars().all())
 
-
 async def list_time_periods(db: AsyncSession):
     stmt = select(TimePeriod).order_by(TimePeriod.order_index)
     return list((await db.execute(stmt)).scalars().all())
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Schedule templates
-# ──────────────────────────────────────────────────────────────────────
 
 async def list_templates_for_group(
     db: AsyncSession, group_id: int, on_date: Optional[date] = None
@@ -63,7 +51,6 @@ async def list_templates_for_group(
         )
     return list((await db.execute(stmt)).scalars().all())
 
-
 async def create_template(
     db: AsyncSession, *, created_by_id: int, **fields
 ) -> ScheduleTemplate:
@@ -76,11 +63,6 @@ async def create_template(
         raise ValueError(f"Template conflicts with existing slot: {exc.orig}") from exc
     await db.refresh(tpl)
     return tpl
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Week / day / month view — the main read query
-# ──────────────────────────────────────────────────────────────────────
 
 async def get_lessons_in_range(
     db: AsyncSession,
@@ -117,12 +99,11 @@ async def get_lessons_in_range(
     if teacher_id is not None:
         stmt = stmt.where(Lesson.teacher_id == teacher_id)
     if not include_assignments:
-        # placeholder lessons for subject assignments are not shown in the schedule
+
         stmt = stmt.where(Lesson.is_assignment.isnot(True))
 
     lessons = list((await db.execute(stmt)).scalars().all())
 
-    # Attach teacher display names in one extra query (avoids N+1).
     teacher_ids = {l.teacher_id for l in lessons}
     if teacher_ids:
         name_rows = await db.execute(
@@ -132,15 +113,10 @@ async def get_lessons_in_range(
         )
         names = {uid: name for uid, name in name_rows.all()}
         for l in lessons:
-            # stash on the ORM instance; LessonRead reads it via from_attributes
+
             l.teacher_name = names.get(l.teacher_id)
 
     return lessons
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Single-lesson CRUD (ad-hoc + per-instance edits)
-# ──────────────────────────────────────────────────────────────────────
 
 async def create_ad_hoc_lesson(
     db: AsyncSession, *, created_by_id: int, **fields
@@ -157,7 +133,6 @@ async def create_ad_hoc_lesson(
     await db.refresh(lesson)
     return lesson
 
-
 async def update_lesson(db: AsyncSession, lesson: Lesson, **fields) -> Lesson:
     for k, v in fields.items():
         if v is not None:
@@ -169,7 +144,6 @@ async def update_lesson(db: AsyncSession, lesson: Lesson, **fields) -> Lesson:
         raise ValueError("Update would create a slot conflict.") from exc
     await db.refresh(lesson)
     return lesson
-
 
 async def get_lesson(db: AsyncSession, lesson_id: int) -> Optional[Lesson]:
     stmt = (
@@ -190,11 +164,6 @@ async def get_lesson(db: AsyncSession, lesson_id: int) -> Optional[Lesson]:
     )
     lesson.teacher_name = name_row.scalar_one_or_none()
     return lesson
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Homework
-# ──────────────────────────────────────────────────────────────────────
 
 async def upsert_assignment(
     db: AsyncSession,
@@ -223,13 +192,11 @@ async def upsert_assignment(
     await db.refresh(existing)
     return existing
 
-
 async def delete_assignment(db: AsyncSession, lesson: Lesson, *, category: WorkCategory) -> None:
     existing = next((h for h in lesson.assignments if h.category == category), None)
     if existing is not None:
         await db.delete(existing)
         await db.commit()
-
 
 async def upsert_homework(
     db: AsyncSession,
@@ -245,11 +212,9 @@ async def upsert_homework(
         description=description, due_date=due_date, attachment_url=attachment_url,
     )
 
-
 async def delete_homework(db: AsyncSession, lesson: Lesson) -> None:
     """Back-compat wrapper — homework-category assignment."""
     await delete_assignment(db, lesson, category=WorkCategory.HOMEWORK)
-
 
 async def upsert_classwork(
     db: AsyncSession,
@@ -264,10 +229,8 @@ async def upsert_classwork(
         description=description, due_date=due_date, attachment_url=attachment_url,
     )
 
-
 async def delete_classwork(db: AsyncSession, lesson: Lesson) -> None:
     await delete_assignment(db, lesson, category=WorkCategory.CLASSWORK)
-
 
 async def teacher_teaches_student(db: AsyncSession, teacher_id: int, student_id: int) -> bool:
     """True if `teacher_id` has ever taught a lesson in `student_id`'s class."""
@@ -279,17 +242,11 @@ async def teacher_teaches_student(db: AsyncSession, teacher_id: int, student_id:
     )
     return (await db.execute(stmt)).first() is not None
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Template → Lesson materialization
-# ──────────────────────────────────────────────────────────────────────
-
 def _iter_dates(start: date, end: date):
     cur = start
     while cur <= end:
         yield cur
         cur += timedelta(days=1)
-
 
 async def generate_lessons_from_templates(
     db: AsyncSession,
@@ -311,7 +268,7 @@ async def generate_lessons_from_templates(
 
     Returns (created_count, skipped_count).
     """
-    # 1. Optionally clear template-derived lessons in the range.
+
     if overwrite_existing:
         del_stmt = delete(Lesson).where(
             Lesson.lesson_date >= range_start,
@@ -322,7 +279,6 @@ async def generate_lessons_from_templates(
             del_stmt = del_stmt.where(Lesson.group_id == group_id)
         await db.execute(del_stmt)
 
-    # 2. Load templates that could apply in the range.
     tpl_stmt = select(ScheduleTemplate).where(
         ScheduleTemplate.valid_from <= range_end,
         (ScheduleTemplate.valid_to.is_(None))
@@ -332,7 +288,6 @@ async def generate_lessons_from_templates(
         tpl_stmt = tpl_stmt.where(ScheduleTemplate.group_id == group_id)
     templates = list((await db.execute(tpl_stmt)).scalars().all())
 
-    # 3. Pre-fetch already-existing (group, date, period) slots to skip cheaply.
     existing_stmt = select(
         Lesson.group_id, Lesson.lesson_date, Lesson.period_id
     ).where(
@@ -348,7 +303,7 @@ async def generate_lessons_from_templates(
     created = 0
     skipped = 0
     for d in _iter_dates(range_start, range_end):
-        iso_weekday = d.isoweekday()  # 1..7
+        iso_weekday = d.isoweekday()
         for tpl in templates:
             if tpl.day_of_week != iso_weekday:
                 continue
@@ -372,7 +327,7 @@ async def generate_lessons_from_templates(
                     created_by_id=created_by_id,
                 )
             )
-            existing.add(key)  # prevents two templates colliding within this run
+            existing.add(key)
             created += 1
 
     try:
@@ -386,23 +341,16 @@ async def generate_lessons_from_templates(
 
     return created, skipped
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Helpers for "my schedule" lookups
-# ──────────────────────────────────────────────────────────────────────
-
 async def resolve_user_group_id(db: AsyncSession, user: User) -> Optional[int]:
     """Where a student/novice's class lives on Profile."""
     if user.profile is None:
         return None
     return user.profile.class_group_id
 
-
 def week_bounds(any_day: date) -> tuple[date, date]:
     """ISO week containing `any_day` → (Monday, Sunday)."""
     monday = any_day - timedelta(days=any_day.weekday())
     return monday, monday + timedelta(days=6)
-
 
 def month_bounds(any_day: date) -> tuple[date, date]:
     """Calendar month containing `any_day` → (1st, last day)."""
@@ -413,7 +361,6 @@ def month_bounds(any_day: date) -> tuple[date, date]:
         next_first = first.replace(month=first.month + 1)
     last = next_first - timedelta(days=1)
     return first, last
-
 
 def compute_occurrence_dates(
     *, start: date, until: date, interval_weeks: int
@@ -430,7 +377,6 @@ def compute_occurrence_dates(
         cur = cur + step
         guard += 1
     return out
-
 
 async def find_busy_dates(
     db: AsyncSession,
@@ -455,11 +401,6 @@ async def find_busy_dates(
     rows = (await db.execute(stmt)).scalars().all()
     busy = sorted(set(rows))
     return busy
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Create a recurring series
-# ──────────────────────────────────────────────────────────────────────
 
 async def create_lesson_series(
     db: AsyncSession,
@@ -504,11 +445,11 @@ async def create_lesson_series(
     if busy:
         if not overwrite_existing:
             err = ValueError("recurring_conflict")
-            # Attach structured data the router turns into a 409 body.
-            err.busy_dates = busy  # type: ignore[attr-defined]
-            err.total_occurrences = len(occurrence_dates)  # type: ignore[attr-defined]
+
+            err.busy_dates = busy
+            err.total_occurrences = len(occurrence_dates)
             raise err
-        # Overwrite: delete colliding lessons (group OR teacher) in those slots.
+
         del_stmt = delete(Lesson).where(
             Lesson.period_id == period_id,
             Lesson.lesson_date.in_(busy),
@@ -531,7 +472,7 @@ async def create_lesson_series(
         created_by_id=created_by_id,
     )
     db.add(series)
-    await db.flush()  # assign series.id without committing
+    await db.flush()
 
     for d in occurrence_dates:
         db.add(
@@ -552,7 +493,7 @@ async def create_lesson_series(
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
-        # Race: someone booked a slot between our check and commit.
+
         raise ValueError(
             "Slot conflict while creating the series — please retry."
         ) from exc
@@ -560,16 +501,11 @@ async def create_lesson_series(
     await db.refresh(series)
     return series, occurrence_dates, overwritten
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Scoped delete
-# ──────────────────────────────────────────────────────────────────────
-
 async def delete_lesson_scoped(
     db: AsyncSession,
     *,
     lesson: Lesson,
-    scope: str,  # "this" | "future" | "all"
+    scope: str,
 ) -> int:
     """
     Delete a lesson and, depending on scope, its series siblings.
@@ -609,14 +545,6 @@ async def delete_lesson_scoped(
 
     raise ValueError(f"Unknown delete scope: {scope!r}")
 
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Overlap conflict detection (group OR teacher, same date, time overlap)
-# ──────────────────────────────────────────────────────────────────────
-#
-# Two windows [s1,e1) and [s2,e2) overlap iff  s1 < e2  AND  s2 < e1.
-
 async def has_overlap(
     db: AsyncSession,
     *,
@@ -639,7 +567,6 @@ async def has_overlap(
         stmt = stmt.where(Lesson.id != exclude_lesson_id)
     return (await db.execute(stmt.limit(1))).first() is not None
 
-
 async def find_overlapping_dates(
     db: AsyncSession,
     *,
@@ -660,11 +587,6 @@ async def find_overlapping_dates(
     )
     rows = (await db.execute(stmt)).scalars().all()
     return sorted(set(rows))
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Ad-hoc lesson (free-time) — REPLACES the old create_ad_hoc_lesson
-# ──────────────────────────────────────────────────────────────────────
 
 async def create_ad_hoc_lesson(
     db: AsyncSession,
@@ -713,11 +635,6 @@ async def create_ad_hoc_lesson(
     await db.refresh(lesson)
     return lesson
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Update lesson — REPLACES the old update_lesson (adds overlap re-check)
-# ──────────────────────────────────────────────────────────────────────
-
 async def update_lesson(db: AsyncSession, lesson: Lesson, **fields) -> Lesson:
     """Apply non-None fields; re-check overlap if timing/teacher/date changes."""
     new_date = fields.get("lesson_date") or lesson.lesson_date
@@ -754,11 +671,6 @@ async def update_lesson(db: AsyncSession, lesson: Lesson, **fields) -> Lesson:
     await db.refresh(lesson)
     return lesson
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Occurrence math + recurring series (free-time)
-# ──────────────────────────────────────────────────────────────────────
-
 def compute_occurrence_dates(
     *, start: date, until: date, interval_weeks: int
 ) -> list[date]:
@@ -771,7 +683,6 @@ def compute_occurrence_dates(
         cur += step
         guard += 1
     return out
-
 
 async def create_lesson_series(
     db: AsyncSession,
@@ -811,8 +722,8 @@ async def create_lesson_series(
     if busy:
         if not overwrite_existing:
             err = ValueError("recurring_conflict")
-            err.busy_dates = busy  # type: ignore[attr-defined]
-            err.total_occurrences = len(occurrence_dates)  # type: ignore[attr-defined]
+            err.busy_dates = busy
+            err.total_occurrences = len(occurrence_dates)
             raise err
         del_stmt = delete(Lesson).where(
             Lesson.lesson_date.in_(busy),
@@ -865,11 +776,6 @@ async def create_lesson_series(
     await db.refresh(series)
     return series, occurrence_dates, overwritten
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Scoped delete
-# ──────────────────────────────────────────────────────────────────────
-
 async def delete_lesson_scoped(
     db: AsyncSession, *, lesson: Lesson, scope: str
 ) -> int:
@@ -897,18 +803,11 @@ async def delete_lesson_scoped(
         return count
     raise ValueError(f"Unknown delete scope: {scope!r}")
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Template materialization — REPLACES generate_lessons_from_templates
-#  (stamps starts_at/ends_at from the template's period; overlap-based skip)
-# ──────────────────────────────────────────────────────────────────────
-
 def _iter_dates(start: date, end: date):
     cur = start
     while cur <= end:
         yield cur
         cur += timedelta(days=1)
-
 
 async def generate_lessons_from_templates(
     db: AsyncSession,
@@ -1001,19 +900,8 @@ async def generate_lessons_from_templates(
 
     return created, skipped
 
-# ──────────────────────────────────────────────────────────────────────
-#  Class-group management (read one, students, lesson count, update,
-#  reassign lessons, delete lessons, delete group)
-#
-#  Append these to app/services/schedule_service.py.
-#  They rely on names already imported there: select, delete, func?, ...
-#  NOTE: `func` is NOT imported in schedule_service yet — add it to the
-#  top-level sqlalchemy import:  from sqlalchemy import and_, delete, func, or_, select
-# ──────────────────────────────────────────────────────────────────────
-
 async def get_class_group(db: AsyncSession, group_id: int) -> Optional[ClassGroup]:
     return await db.get(ClassGroup, group_id)
-
 
 async def get_group_students(db: AsyncSession, group_id: int) -> list[User]:
     """All users whose profile points at this class group."""
@@ -1026,18 +914,15 @@ async def get_group_students(db: AsyncSession, group_id: int) -> list[User]:
     )
     return list((await db.execute(stmt)).scalars().unique().all())
 
-
 async def count_group_students(db: AsyncSession, group_id: int) -> int:
     stmt = select(func.count(Profile.user_id)).where(
         Profile.class_group_id == group_id
     )
     return int((await db.execute(stmt)).scalar_one())
 
-
 async def count_group_lessons(db: AsyncSession, group_id: int) -> int:
     stmt = select(func.count(Lesson.id)).where(Lesson.group_id == group_id)
     return int((await db.execute(stmt)).scalar_one())
-
 
 async def update_class_group(
     db: AsyncSession, group: ClassGroup, **fields
@@ -1053,7 +938,6 @@ async def update_class_group(
         raise ValueError("Не удалось обновить класс (возможен конфликт).") from exc
     await db.refresh(group)
     return group
-
 
 async def reassign_group_lessons(
     db: AsyncSession,
@@ -1099,13 +983,11 @@ async def reassign_group_lessons(
 
     return moved, conflicts
 
-
 async def delete_group_lessons(db: AsyncSession, group_id: int) -> int:
     """Delete every lesson belonging to the group. Returns rows deleted."""
     res = await db.execute(delete(Lesson).where(Lesson.group_id == group_id))
     await db.commit()
     return res.rowcount or 0
-
 
 async def unassign_group_students(db: AsyncSession, group_id: int) -> int:
     """Null out class_group_id for every student in the group. Returns count."""
@@ -1118,7 +1000,6 @@ async def unassign_group_students(db: AsyncSession, group_id: int) -> int:
     if n:
         await db.commit()
     return n
-
 
 async def delete_class_group(
     db: AsyncSession, group: ClassGroup, *, force: bool = False
@@ -1137,8 +1018,8 @@ async def delete_class_group(
 
     if not force and (students or lessons):
         err = ValueError("group_not_empty")
-        err.students = students      # type: ignore[attr-defined]
-        err.lessons = lessons        # type: ignore[attr-defined]
+        err.students = students
+        err.lessons = lessons
         raise err
 
     if force:
@@ -1149,7 +1030,6 @@ async def delete_class_group(
 
     await db.delete(group)
     await db.commit()
-
 
 async def delete_subject(db, subject_id: int, *, force: bool = False, delete_lessons: bool = False):
     """

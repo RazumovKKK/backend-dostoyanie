@@ -12,13 +12,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
 
-
 class PeriodType(str, Enum):
     """Type of period in the academic calendar."""
-    QUARTER = "quarter"      # quarter (academic period)
-    VACATION = "vacation"    # school break
-    HOLIDAY = "holiday"      # holiday / non-working day
-
+    QUARTER = "quarter"
+    VACATION = "vacation"
+    HOLIDAY = "holiday"
 
 class AcademicYear(Base):
     """
@@ -33,9 +31,9 @@ class AcademicYear(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    label: Mapped[str] = mapped_column(String(16), nullable=False)  # "2025/2026"
-    starts_on: Mapped[date] = mapped_column(Date, nullable=False)   # 2025-09-01
-    ends_on: Mapped[date] = mapped_column(Date, nullable=False)     # 2026-05-31
+    label: Mapped[str] = mapped_column(String(16), nullable=False)
+    starts_on: Mapped[date] = mapped_column(Date, nullable=False)
+    ends_on: Mapped[date] = mapped_column(Date, nullable=False)
     is_current: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(
@@ -46,7 +44,6 @@ class AcademicYear(Base):
         "AcademicPeriod", back_populates="year",
         cascade="all, delete-orphan", order_by="AcademicPeriod.starts_on",
     )
-
 
 class AcademicPeriod(Base):
     """
@@ -79,17 +76,14 @@ class AcademicPeriod(Base):
         SAEnum(PeriodType, name="periodtype", native_enum=False, length=16),
         nullable=False,
     )
-    title: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)  # e.g. "I quarter", "Autumn break", "March 8"
+    title: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     starts_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     ends_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
 
-    # only for QUARTER
     quarter_index: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)
 
-    # only for HOLIDAY - whether it was auto-created
     is_auto: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
-    # topics for the quarter - a plain list stored as text (one topic per line)
     topics: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(

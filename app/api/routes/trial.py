@@ -16,10 +16,8 @@ from app.services import user_service
 
 router = APIRouter()
 
-
 class LinkChildrenRequest(BaseModel):
     child_ids: list[int]
-
 
 def _child_to_item(child) -> ChildListItem:
     """Build a ChildListItem from a User+Profile (with class_group eager-loaded)."""
@@ -30,10 +28,6 @@ def _child_to_item(child) -> ChildListItem:
         class_group=ClassGroupRef.model_validate(cg) if cg else None,
         school=child.profile.school,
     )
-
-
-# ---------- Trial status ----------
-
 
 @router.get("/trial/status")
 async def get_trial_status(current_user: CurrentUser):
@@ -65,10 +59,6 @@ async def get_trial_status(current_user: CurrentUser):
         "days_remaining": days_remaining,
     }
 
-
-# ---------- Children list for parent registration ----------
-
-
 @router.get("/children", response_model=list[ChildListItem])
 async def list_children_for_registration(
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -81,10 +71,6 @@ async def list_children_for_registration(
     """Public endpoint — list of registered students/novices for parent selection."""
     children = await user_service.list_children_for_registration(db, search=search)
     return [_child_to_item(c) for c in children if c.profile]
-
-
-# ---------- Parent's linked children ----------
-
 
 @router.get("/my-children", response_model=list[ChildListItem])
 async def get_my_children(
@@ -99,7 +85,6 @@ async def get_my_children(
 
     children = await user_service.get_children_of_parent(db, current_user.id)
     return [_child_to_item(c) for c in children if c.profile]
-
 
 @router.post("/my-children/link", response_model=list[ChildListItem])
 async def link_children(
@@ -118,7 +103,6 @@ async def link_children(
 
     children = await user_service.get_children_of_parent(db, current_user.id)
     return [_child_to_item(c) for c in children if c.profile]
-
 
 @router.delete("/my-children/{child_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_child(

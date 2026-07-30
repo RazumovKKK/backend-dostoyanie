@@ -12,7 +12,6 @@ from app.services import notification_service
 
 router = APIRouter()
 
-
 @router.get("", response_model=NotificationList)
 async def list_notifications(
     current_user: CurrentUser,
@@ -23,7 +22,6 @@ async def list_notifications(
     unread = await notification_service.unread_count(db, current_user.id)
     return {"items": items, "unread": unread}
 
-
 @router.post("/{notification_id}/read", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_read(
     notification_id: int,
@@ -33,7 +31,6 @@ async def mark_read(
     ok = await notification_service.mark_read(db, current_user.id, notification_id)
     if not ok:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Уведомление не найдено")
-
 
 @router.post("/read-all")
 async def mark_all_read(

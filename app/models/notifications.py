@@ -11,19 +11,17 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
 
-
 class NotificationType(str, Enum):
     """Notification event type."""
-    LESSONS_TOMORROW = "lessons_tomorrow"      # tomorrow's lessons
-    SCHEDULE_CHANGED = "schedule_changed"      # schedule changes (new lesson, etc.)
-    HOMEWORK_DUE = "homework_due"              # homework due date approaching
-    GRADE_POSTED = "grade_posted"              # a grade was posted
-    ABSENCE = "absence"                        # missed lesson
-    ACADEMIC_YEAR_SETUP = "academic_year_setup"  # admin: set up holidays
-    SUBMISSION_RECEIVED = "submission_received"  # teacher: a student submitted work
-    WORK_REVIEWED = "work_reviewed"            # student/parent: work was reviewed (no grade / returned)
+    LESSONS_TOMORROW = "lessons_tomorrow"
+    SCHEDULE_CHANGED = "schedule_changed"
+    HOMEWORK_DUE = "homework_due"
+    GRADE_POSTED = "grade_posted"
+    ABSENCE = "absence"
+    ACADEMIC_YEAR_SETUP = "academic_year_setup"
+    SUBMISSION_RECEIVED = "submission_received"
+    WORK_REVIEWED = "work_reviewed"
     GENERIC = "generic"
-
 
 class Notification(Base):
     """
@@ -48,10 +46,9 @@ class Notification(Base):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     body: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # in-app link, e.g. "/page/schedule"
+
     link: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
-    # de-duplication key (e.g. "2026-03-01" for the morning digest)
     dedup_key: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

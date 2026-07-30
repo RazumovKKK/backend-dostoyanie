@@ -5,21 +5,17 @@ from pydantic import BaseModel, EmailStr, Field
 
 from app.core.roles import UserRole
 
-
 class Token(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
 
-
 class TokenRefresh(BaseModel):
     refresh_token: str
-
 
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6, max_length=128)
-
 
 class RegisterRequest(BaseModel):
     """Public self-registration payload.
@@ -38,12 +34,10 @@ class RegisterRequest(BaseModel):
     class_group_id: Optional[int] = None
     subject_id: Optional[int] = None
 
-    # Parent registration: list of child user IDs to link
     child_ids: Optional[List[int]] = Field(
         default=None,
         description="List of student/novice user IDs to link as children (parent role only)",
     )
-
 
 class TokenPayload(BaseModel):
     sub: str

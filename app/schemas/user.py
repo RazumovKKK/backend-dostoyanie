@@ -7,10 +7,6 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.core.roles import AdminPermission, UserRole
 
-
-# ----- Lightweight references nested inside ProfileRead -----
-
-
 class ClassGroupRef(BaseModel):
     """Minimal info for displaying a student's class on their profile."""
     model_config = ConfigDict(from_attributes=True)
@@ -18,7 +14,6 @@ class ClassGroupRef(BaseModel):
     id: int
     name: str
     academic_year: str
-
 
 class SubjectRef(BaseModel):
     """Minimal info for displaying a teacher's subject on their profile."""
@@ -29,26 +24,19 @@ class SubjectRef(BaseModel):
     short_code: Optional[str] = None
     color: Optional[str] = None
 
-
-# ----- Profile -----
-
-
 class ProfileBase(BaseModel):
     full_name: str = Field(min_length=2, max_length=255)
     phone: Optional[str] = Field(default=None, max_length=32)
     school: Optional[str] = Field(default=None, max_length=255)
 
-    # Student-specific FK (which class is this student in?)
     class_group_id: Optional[int] = None
-    # Teacher-specific FK (what subject does this teacher specialize in?)
+
     subject_id: Optional[int] = None
 
-    # Parent-specific (legacy CSV — kept; ParentChild table is the real link)
     child_ids: Optional[str] = Field(default=None, max_length=255)
 
     avatar_url: Optional[str] = Field(default=None, max_length=512)
     bio: Optional[str] = Field(default=None, max_length=1024)
-
 
 class ProfileUpdate(BaseModel):
     full_name: Optional[str] = Field(default=None, min_length=2, max_length=255)
@@ -59,7 +47,6 @@ class ProfileUpdate(BaseModel):
     child_ids: Optional[str] = Field(default=None, max_length=255)
     avatar_url: Optional[str] = Field(default=None, max_length=512)
     bio: Optional[str] = Field(default=None, max_length=1024)
-
 
 class ProfileRead(BaseModel):
     """Profile read schema with nested class_group and subject for display."""
@@ -83,15 +70,10 @@ class ProfileRead(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-
-# ----- User -----
-
-
 class UserBase(BaseModel):
     email: EmailStr
     role: UserRole = UserRole.STUDENT
     is_active: bool = True
-
 
 class UserCreate(UserBase):
     """Admin-only user creation — can set any role.
@@ -107,7 +89,6 @@ class UserCreate(UserBase):
     class_group_id: Optional[int] = None
     subject_id: Optional[int] = None
 
-
 class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     role: Optional[UserRole] = None
@@ -115,7 +96,6 @@ class UserUpdate(BaseModel):
     class_group_id: Optional[int] = None
     subject_id: Optional[int] = None
     password: Optional[str] = Field(default=None, min_length=8, max_length=128)
-
 
 class UserRead(UserBase):
     model_config = ConfigDict(from_attributes=True)
@@ -126,26 +106,19 @@ class UserRead(UserBase):
     updated_at: datetime
     profile: Optional[ProfileRead] = None
 
-    # Trial fields (populated for NOVICE users)
     trial_started_at: Optional[datetime] = None
     trial_expires_at: Optional[datetime] = None
     is_trial_active: bool = False
     is_trial_expired: bool = False
 
-
 class UserWithPermissions(UserRead):
     permissions: List[AdminPermission] = []
-
 
 class UserListResponse(BaseModel):
     items: List[UserRead]
     total: int
     page: int
     size: int
-
-
-# ----- Child list (for parent registration) -----
-
 
 class ChildListItem(BaseModel):
     """Minimal student/novice info shown in the parent registration dropdown."""
@@ -157,13 +130,8 @@ class ChildListItem(BaseModel):
     class_group: Optional[ClassGroupRef] = None
     school: Optional[str] = None
 
-
-# ----- Admin permissions -----
-
-
 class PermissionGrant(BaseModel):
     permissions: List[AdminPermission]
-
 
 class PermissionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -171,10 +139,6 @@ class PermissionRead(BaseModel):
     permission: AdminPermission
     granted_at: datetime
     granted_by_id: Optional[int] = None
-
-
-# ----- Parent-Child link -----
-
 
 class ParentChildRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)

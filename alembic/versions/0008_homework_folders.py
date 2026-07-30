@@ -12,18 +12,13 @@ down_revision = "0007_curriculum"
 branch_labels = None
 depends_on = None
 
-
 def upgrade() -> None:
-    # ── homework: category + relax "one per lesson" to "one per (lesson, category)" ──
+
     op.add_column(
         "homework",
         sa.Column("category", sa.String(length=32), nullable=False, server_default="homework"),
     )
 
-    # The old UNIQUE(lesson_id) was declared inline (`unique=True`) in
-    # 0003_schedule.py, so Postgres auto-named it — don't hardcode the
-    # guessed name, look it up so this migration can't stall a deploy over
-    # a naming mismatch.
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     for uc in inspector.get_unique_constraints("homework"):
@@ -35,7 +30,6 @@ def upgrade() -> None:
         "uq_homework_lesson_category", "homework", ["lesson_id", "category"]
     )
 
-    # ── homework_materials: allow real uploads alongside pasted links ──
     op.alter_column(
         "homework_materials", "url",
         existing_type=sa.String(length=512), nullable=True,
@@ -49,7 +43,6 @@ def upgrade() -> None:
         "(url IS NOT NULL) OR (storage_key IS NOT NULL)",
     )
 
-    # ── submission_attachments: multiple files/voice notes per submission ──
     op.create_table(
         "submission_attachments",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -69,7 +62,6 @@ def upgrade() -> None:
     )
     op.create_index("ix_submission_attachment_submission", "submission_attachments", ["submission_id"])
 
-    # ── homework_visibility_locks: one row per student ──
     op.create_table(
         "homework_visibility_locks",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -84,7 +76,6 @@ def upgrade() -> None:
         sa.UniqueConstraint("student_id", name="uq_visibility_lock_student"),
     )
     op.create_index(op.f("ix_homework_visibility_locks_student_id"), "homework_visibility_locks", ["student_id"])
-
 
 def downgrade() -> None:
     op.drop_table("homework_visibility_locks")

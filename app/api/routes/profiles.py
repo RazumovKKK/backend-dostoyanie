@@ -13,12 +13,10 @@ from app.services import user_service
 
 router = APIRouter()
 
-
 async def _refresh_profile_with_refs(db: AsyncSession, profile: Profile) -> Profile:
     """Refresh profile and its class_group / subject_ref so serialization works."""
     await db.refresh(profile, attribute_names=["class_group", "subject_ref"])
     return profile
-
 
 @router.get("/me", response_model=ProfileRead)
 async def get_my_profile(current_user: CurrentUser) -> Profile:
@@ -28,7 +26,6 @@ async def get_my_profile(current_user: CurrentUser) -> Profile:
             detail="Profile not found",
         )
     return current_user.profile
-
 
 @router.patch("/me", response_model=ProfileRead)
 async def update_my_profile(
@@ -47,7 +44,6 @@ async def update_my_profile(
 
     await db.commit()
     return await _refresh_profile_with_refs(db, profile)
-
 
 @router.get("/{user_id}", response_model=ProfileRead)
 async def get_user_profile(
@@ -76,7 +72,6 @@ async def get_user_profile(
             detail="Not allowed to view this profile",
         )
     return user.profile
-
 
 @router.patch("/{user_id}", response_model=ProfileRead)
 async def update_user_profile(

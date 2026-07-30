@@ -21,7 +21,6 @@ from app.services import user_service
 
 router = APIRouter()
 
-
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 async def register(
     payload: RegisterRequest,
@@ -59,7 +58,6 @@ async def register(
 
     return user
 
-
 @router.post("/login", response_model=Token)
 async def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
@@ -77,7 +75,6 @@ async def login(
         access_token=create_access_token(user.id, extra={"role": user.role.value}),
         refresh_token=create_refresh_token(user.id),
     )
-
 
 @router.post("/refresh", response_model=Token)
 async def refresh_token(
@@ -117,7 +114,6 @@ async def refresh_token(
         access_token=create_access_token(user.id, extra={"role": user.role.value}),
         refresh_token=create_refresh_token(user.id),
     )
-
 
 @router.get("/me", response_model=UserRead)
 async def read_me(current_user: CurrentUser) -> User:

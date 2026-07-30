@@ -6,11 +6,10 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.roles import UserRole
 from app.db.session import AsyncSessionLocal, Base, engine
-from app.models import User  # noqa: F401 — ensure models are imported for metadata
+from app.models import User
 from app.services import user_service
 
 logger = logging.getLogger(__name__)
-
 
 async def init_db() -> None:
     """

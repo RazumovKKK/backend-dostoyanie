@@ -17,7 +17,6 @@ from app.services import user_service
 
 router = APIRouter()
 
-
 @router.get("", response_model=UserListResponse)
 async def list_users(
     current_user: CurrentUser,
@@ -42,13 +41,13 @@ async def list_users(
     )
 
     if is_admin_tier:
-        # Admins see everyone, respect filters as-is
+
         items, total = await user_service.list_users(
             db, page=page, size=size, role=role, search=search, grade=grade
         )
 
     elif current_user.role == UserRole.TEACHER:
-        # Teachers see: students, novices, teachers, admins
+
         allowed_roles = [
             UserRole.STUDENT,
             UserRole.NOVICE,
@@ -74,8 +73,7 @@ async def list_users(
             )
 
     elif current_user.role == UserRole.PARENT:
-        # Parents see: teachers + admins + their own linked children
-        # Step 1: get teachers & admins
+
         staff_roles = [
             UserRole.TEACHER,
             UserRole.ADMIN,
@@ -94,11 +92,10 @@ async def list_users(
         ):
             items, total = [], 0
         else:
-            # Get linked children IDs
+
             children = await user_service.get_children_of_parent(db, current_user.id)
             child_ids = [c.id for c in children]
 
-            # If filtering by student/novice role, only show linked children
             if role in (UserRole.STUDENT, UserRole.NOVICE):
                 items, total = await user_service.list_users(
                     db,
@@ -110,7 +107,7 @@ async def list_users(
                     user_ids=child_ids,
                 )
             else:
-                # No role filter — combine staff + linked children
+
                 items, total = await user_service.list_users_mixed(
                     db,
                     page=page,
@@ -122,7 +119,7 @@ async def list_users(
                 )
 
     else:
-        # Student / Novice — teachers only
+
         if role and role != UserRole.TEACHER:
             items, total = [], 0
         else:
@@ -141,7 +138,6 @@ async def list_users(
         page=page,
         size=size,
     )
-
 
 @router.get("/{user_id}", response_model=UserRead)
 async def get_user(
@@ -162,15 +158,12 @@ async def get_user(
         UserRole.SUPERADMIN,
     )
 
-    # Self — always allowed
     if user.id == current_user.id:
         return user
 
-    # Admins — see everyone
     if is_admin_tier:
         return user
 
-    # Teachers — see students, novices, other teachers, admins
     if current_user.role == UserRole.TEACHER:
         if user.role in (
             UserRole.STUDENT,
@@ -182,7 +175,6 @@ async def get_user(
         ):
             return user
 
-    # Parents — see teachers, admins, and their own linked children
     if current_user.role == UserRole.PARENT:
         if user.role in (
             UserRole.TEACHER,
@@ -191,12 +183,11 @@ async def get_user(
             UserRole.SUPERADMIN,
         ):
             return user
-        # Check if this user is a linked child
+
         children = await user_service.get_children_of_parent(db, current_user.id)
         if user.id in [c.id for c in children]:
             return user
 
-    # Students/Novices — see teachers only
     if user.role == UserRole.TEACHER:
         return user
 
@@ -204,7 +195,6 @@ async def get_user(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Not allowed to view this profile",
     )
-
 
 @router.get("/{user_id}/parents", response_model=list[UserRead])
 async def get_user_parents(

@@ -24,7 +24,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.session import Base
 from app.models.gradebook import WorkCategory, _wc_values
 
-
 class Subject(Base):
     """Normalized subject catalog. One row per real subject."""
 
@@ -33,11 +32,11 @@ class Subject(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     name: Mapped[str] = mapped_column(
         String(128), unique=True, nullable=False, index=True
-    )  # e.g. "mathematics"
+    )
     short_code: Mapped[Optional[str]] = mapped_column(
         String(16), unique=True, nullable=True
-    )  # "MATH"
-    color: Mapped[Optional[str]] = mapped_column(String(9), nullable=True)  # "#RRGGBB"
+    )
+    color: Mapped[Optional[str]] = mapped_column(String(9), nullable=True)
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -51,7 +50,6 @@ class Subject(Base):
         "Lesson", back_populates="subject"
     )
 
-
 class ClassGroup(Base):
     """A class/cohort students belong to and lessons are scheduled for."""
 
@@ -61,10 +59,10 @@ class ClassGroup(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    name: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # e.g. "9A"
+    name: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     academic_year: Mapped[str] = mapped_column(
         String(9), nullable=False, index=True
-    )  # "2025/2026"
+    )
 
     homeroom_teacher_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -75,7 +73,7 @@ class ClassGroup(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    homeroom_teacher: Mapped[Optional["User"]] = relationship(  # noqa: F821
+    homeroom_teacher: Mapped[Optional["User"]] = relationship(
         "User", foreign_keys=[homeroom_teacher_id]
     )
     templates: Mapped[List["ScheduleTemplate"]] = relationship(
@@ -84,7 +82,6 @@ class ClassGroup(Base):
     lessons: Mapped[List["Lesson"]] = relationship(
         "Lesson", back_populates="group"
     )
-
 
 class TimePeriod(Base):
     """
@@ -114,7 +111,6 @@ class TimePeriod(Base):
     lessons: Mapped[List["Lesson"]] = relationship(
         "Lesson", back_populates="period"
     )
-
 
 class ScheduleTemplate(Base):
     """
@@ -176,15 +172,14 @@ class ScheduleTemplate(Base):
 
     group: Mapped["ClassGroup"] = relationship("ClassGroup", back_populates="templates")
     subject: Mapped["Subject"] = relationship("Subject", back_populates="templates")
-    teacher: Mapped["User"] = relationship("User", foreign_keys=[teacher_id])  # noqa: F821
+    teacher: Mapped["User"] = relationship("User", foreign_keys=[teacher_id])
     period: Mapped["TimePeriod"] = relationship("TimePeriod", back_populates="templates")
-    created_by: Mapped[Optional["User"]] = relationship(  # noqa: F821
+    created_by: Mapped[Optional["User"]] = relationship(
         "User", foreign_keys=[created_by_id]
     )
     lessons: Mapped[List["Lesson"]] = relationship(
         "Lesson", back_populates="template"
     )
-
 
 class LessonSeries(Base):
     """
@@ -221,7 +216,6 @@ class LessonSeries(Base):
     start_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     until_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
 
-    # Free-time clock window stamped onto each occurrence.
     starts_at: Mapped[time] = mapped_column(Time, nullable=False)
     ends_at: Mapped[time] = mapped_column(Time, nullable=False)
 
@@ -237,14 +231,13 @@ class LessonSeries(Base):
 
     group: Mapped["ClassGroup"] = relationship("ClassGroup")
     subject: Mapped["Subject"] = relationship("Subject")
-    teacher: Mapped["User"] = relationship("User", foreign_keys=[teacher_id])  # noqa: F821
-    created_by: Mapped[Optional["User"]] = relationship(  # noqa: F821
+    teacher: Mapped["User"] = relationship("User", foreign_keys=[teacher_id])
+    created_by: Mapped[Optional["User"]] = relationship(
         "User", foreign_keys=[created_by_id]
     )
     lessons: Mapped[List["Lesson"]] = relationship(
         "Lesson", back_populates="series"
     )
-
 
 class Lesson(Base):
     """
@@ -264,7 +257,7 @@ class Lesson(Base):
     __tablename__ = "lessons"
     __table_args__ = (
         CheckConstraint("ends_at > starts_at", name="ck_lesson_time_order"),
-        # Query helpers for the overlap check and range reads.
+
         Index("ix_lesson_group_date", "group_id", "lesson_date"),
         Index("ix_lesson_teacher_date", "teacher_id", "lesson_date"),
     )
@@ -291,7 +284,7 @@ class Lesson(Base):
     teacher_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    # period_id is now OPTIONAL — free-time lessons may have none.
+
     period_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("time_periods.id", ondelete="SET NULL"),
         nullable=True,
@@ -299,7 +292,7 @@ class Lesson(Base):
     )
 
     lesson_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
-    # Free clock window — the new source of truth for time.
+
     starts_at: Mapped[time] = mapped_column(Time, nullable=False)
     ends_at: Mapped[time] = mapped_column(Time, nullable=False)
 
@@ -308,7 +301,7 @@ class Lesson(Base):
 
     is_cancelled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     cancellation_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    # placeholder lesson for an assignment tied to a subject, not a schedule slot
+
     is_assignment: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
 
     created_by_id: Mapped[Optional[int]] = mapped_column(
@@ -332,20 +325,14 @@ class Lesson(Base):
     )
     group: Mapped["ClassGroup"] = relationship("ClassGroup", back_populates="lessons")
     subject: Mapped["Subject"] = relationship("Subject", back_populates="lessons")
-    teacher: Mapped["User"] = relationship("User", foreign_keys=[teacher_id])  # noqa: F821
+    teacher: Mapped["User"] = relationship("User", foreign_keys=[teacher_id])
     period: Mapped[Optional["TimePeriod"]] = relationship(
         "TimePeriod", back_populates="lessons"
     )
-    created_by: Mapped[Optional["User"]] = relationship(  # noqa: F821
+    created_by: Mapped[Optional["User"]] = relationship(
         "User", foreign_keys=[created_by_id]
     )
-    # A lesson may carry both a HOMEWORK and a CLASSWORK assignment (see
-    # Homework.category). `homework`/`classwork` below are convenience
-    # accessors over this list — kept so existing `lesson.homework` call
-    # sites (service layer + Pydantic `from_attributes` reads) don't need
-    # to change. Requires `assignments` to be eager-loaded (selectinload);
-    # touching either property on a lazy-loaded instance outside an async
-    # session will raise MissingGreenlet.
+
     assignments: Mapped[List["Homework"]] = relationship(
         "Homework",
         back_populates="lesson",
@@ -359,7 +346,6 @@ class Lesson(Base):
     @property
     def classwork(self) -> Optional["Homework"]:
         return next((h for h in self.assignments if h.category == WorkCategory.CLASSWORK), None)
-
 
 class Homework(Base):
     """

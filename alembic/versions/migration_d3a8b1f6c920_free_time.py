@@ -21,19 +21,16 @@ series migration already matched this design, the guarded drops are no-ops.
 from alembic import op
 import sqlalchemy as sa
 
-
 revision = "d3a8b1f6c920"
 down_revision = "c7f1a9d2e4b8"
 branch_labels = None
 depends_on = None
 
-
 def upgrade() -> None:
-    # ── 1. add nullable time columns ──────────────────────────────────
+
     op.add_column("lessons", sa.Column("starts_at", sa.Time(), nullable=True))
     op.add_column("lessons", sa.Column("ends_at", sa.Time(), nullable=True))
 
-    # lesson_series: add time columns if not present (guarded for idempotency)
     op.add_column(
         "lesson_series", sa.Column("starts_at", sa.Time(), nullable=True)
     )
@@ -41,7 +38,6 @@ def upgrade() -> None:
         "lesson_series", sa.Column("ends_at", sa.Time(), nullable=True)
     )
 
-    # ── 2. backfill lessons from their time_period ────────────────────
     op.execute(
         """
         UPDATE lessons AS l
@@ -52,8 +48,7 @@ def upgrade() -> None:
           AND l.starts_at IS NULL
         """
     )
-    # Safety net: any lesson with no period (shouldn't exist yet) gets a
-    # default window so the NOT NULL step can't fail. Adjust if you prefer.
+
     op.execute(
         """
         UPDATE lessons
@@ -63,8 +58,6 @@ def upgrade() -> None:
         """
     )
 
-    # ── 3. backfill lesson_series (if it carries period_id) ───────────
-    # Guarded: only runs if the column exists. Postgres-specific check.
     op.execute(
         """
         DO $$
@@ -92,18 +85,14 @@ def upgrade() -> None:
         """
     )
 
-    # ── 4. enforce NOT NULL on time columns ───────────────────────────
     op.alter_column("lessons", "starts_at", nullable=False)
     op.alter_column("lessons", "ends_at", nullable=False)
     op.alter_column("lesson_series", "starts_at", nullable=False)
     op.alter_column("lesson_series", "ends_at", nullable=False)
 
-    # ── 5. drop the period-based slot uniqueness on lessons ───────────
     op.drop_constraint("uq_lesson_group_slot", "lessons", type_="unique")
     op.drop_constraint("uq_lesson_teacher_slot", "lessons", type_="unique")
 
-    # ── 6. make lessons.period_id nullable + relax its FK ─────────────
-    # Drop existing FK (name may vary — adjust if your DB used a different one).
     op.execute(
         """
         DO $$
@@ -131,7 +120,6 @@ def upgrade() -> None:
         ondelete="SET NULL",
     )
 
-    # ── 7. time-order checks + helper indexes ─────────────────────────
     op.create_check_constraint(
         "ck_lesson_time_order", "lessons", "ends_at > starts_at"
     )
@@ -145,7 +133,6 @@ def upgrade() -> None:
         "ix_lesson_teacher_date", "lessons", ["teacher_id", "lesson_date"]
     )
 
-    # ── 8. drop lesson_series.period_id if it exists (series is free-time) ─
     op.execute(
         """
         DO $$
@@ -160,9 +147,8 @@ def upgrade() -> None:
         """
     )
 
-
 def downgrade() -> None:
-    # Best-effort reverse. Re-add series.period_id as nullable (data lost).
+
     op.add_column(
         "lesson_series", sa.Column("period_id", sa.Integer(), nullable=True)
     )

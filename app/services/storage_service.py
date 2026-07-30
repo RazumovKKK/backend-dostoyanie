@@ -18,7 +18,6 @@ from app.core.config import settings
 
 _session = aioboto3.Session()
 
-
 def _client_ctx():
     return _session.client(
         "s3",
@@ -30,16 +29,13 @@ def _client_ctx():
         use_ssl=settings.S3_USE_SSL,
     )
 
-
 def _bucket(bucket: Optional[str]) -> str:
     """An explicitly passed bucket, or the default (private, for homework)."""
     return bucket or settings.S3_BUCKET
 
-
 def build_key(namespace: str, owner_id: int, filename: Optional[str]) -> str:
     ext = pathlib.Path(filename or "").suffix.lower()
     return f"{namespace}/{owner_id}/{uuid.uuid4().hex}{ext}"
-
 
 def infer_kind(content_type: Optional[str]) -> str:
     ct = content_type or ""
@@ -57,14 +53,12 @@ def infer_kind(content_type: Optional[str]) -> str:
         return "presentation"
     return "file"
 
-
 async def upload_fileobj(*, key: str, fileobj, content_type: str, bucket: Optional[str] = None) -> None:
     """`fileobj` should be UploadFile.file — a spooled temp file, not bytes in memory."""
     async with _client_ctx() as s3:
         await s3.upload_fileobj(
             fileobj, _bucket(bucket), key, ExtraArgs={"ContentType": content_type},
         )
-
 
 async def stream_object(key: str, bucket: Optional[str] = None) -> tuple[AsyncIterator[bytes], Optional[str], Optional[int]]:
     """
@@ -98,11 +92,9 @@ async def stream_object(key: str, bucket: Optional[str] = None) -> tuple[AsyncIt
 
     return _iter(), content_type, content_length
 
-
 async def delete_object(key: str, bucket: Optional[str] = None) -> None:
     async with _client_ctx() as s3:
         await s3.delete_object(Bucket=_bucket(bucket), Key=key)
-
 
 async def ensure_bucket(bucket: Optional[str] = None) -> None:
     """Idempotent create-if-missing. Wrapped by the caller so a transient MinIO

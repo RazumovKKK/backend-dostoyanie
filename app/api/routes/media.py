@@ -15,11 +15,7 @@ from app.services import storage_service
 
 router = APIRouter()
 
-# Only these key prefixes are served publicly. Public images live in
-# a separate bucket (S3_PUBLIC_BUCKET), but the prefix check is kept as
-# an extra safeguard in case the bucket is ever shared.
 PUBLIC_PREFIXES = ("news/", "footer/", "curriculum/")
-
 
 @router.get("/media/{key:path}")
 async def get_public_media(key: str):
@@ -32,7 +28,7 @@ async def get_public_media(key: str):
     except FileNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Файл не найден")
     headers = {
-        "Cache-Control": "public, max-age=2592000",  # 30 days
+        "Cache-Control": "public, max-age=2592000",
         "Content-Disposition": "inline",
     }
     return StreamingResponse(

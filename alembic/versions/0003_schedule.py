@@ -6,29 +6,25 @@ Create Date: 2026-06-01
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 
-
 revision: str = "0003_schedule"
-down_revision: Union[str, None] = "0002_novice"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
-
+down_revision: str | None = "0002_novice"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
-    # ── subjects ────────────────────────────────────────────────────
+
     op.create_table(
         "subjects",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("name", sa.String(length=128), nullable=False),
         sa.Column("short_code", sa.String(length=16), nullable=True),
         sa.Column("color", sa.String(length=9), nullable=True),
-        sa.Column(
-            "is_active", sa.Boolean(), nullable=False, server_default=sa.true()
-        ),
+        sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -40,7 +36,6 @@ def upgrade() -> None:
     )
     op.create_index("ix_subjects_name", "subjects", ["name"])
 
-    # ── class_groups ────────────────────────────────────────────────
     op.create_table(
         "class_groups",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -52,9 +47,7 @@ def upgrade() -> None:
             sa.ForeignKey("users.id", ondelete="SET NULL"),
             nullable=True,
         ),
-        sa.Column(
-            "is_active", sa.Boolean(), nullable=False, server_default=sa.true()
-        ),
+        sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -64,11 +57,8 @@ def upgrade() -> None:
         sa.UniqueConstraint("name", "academic_year", name="uq_group_name_year"),
     )
     op.create_index("ix_class_groups_name", "class_groups", ["name"])
-    op.create_index(
-        "ix_class_groups_academic_year", "class_groups", ["academic_year"]
-    )
+    op.create_index("ix_class_groups_academic_year", "class_groups", ["academic_year"])
 
-    # ── time_periods ────────────────────────────────────────────────
     op.create_table(
         "time_periods",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -81,7 +71,6 @@ def upgrade() -> None:
     )
     op.create_index("ix_time_periods_order_index", "time_periods", ["order_index"])
 
-    # ── schedule_templates ──────────────────────────────────────────
     op.create_table(
         "schedule_templates",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -132,7 +121,10 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.UniqueConstraint(
-            "group_id", "day_of_week", "period_id", "valid_from",
+            "group_id",
+            "day_of_week",
+            "period_id",
+            "valid_from",
             name="uq_template_group_slot",
         ),
         sa.CheckConstraint(
@@ -143,13 +135,22 @@ def upgrade() -> None:
             name="ck_template_valid_range",
         ),
     )
-    op.create_index("ix_schedule_templates_group_id", "schedule_templates", ["group_id"])
-    op.create_index("ix_schedule_templates_teacher_id", "schedule_templates", ["teacher_id"])
-    op.create_index("ix_schedule_templates_day_of_week", "schedule_templates", ["day_of_week"])
-    op.create_index("ix_schedule_templates_valid_from", "schedule_templates", ["valid_from"])
-    op.create_index("ix_schedule_templates_valid_to", "schedule_templates", ["valid_to"])
+    op.create_index(
+        "ix_schedule_templates_group_id", "schedule_templates", ["group_id"]
+    )
+    op.create_index(
+        "ix_schedule_templates_teacher_id", "schedule_templates", ["teacher_id"]
+    )
+    op.create_index(
+        "ix_schedule_templates_day_of_week", "schedule_templates", ["day_of_week"]
+    )
+    op.create_index(
+        "ix_schedule_templates_valid_from", "schedule_templates", ["valid_from"]
+    )
+    op.create_index(
+        "ix_schedule_templates_valid_to", "schedule_templates", ["valid_to"]
+    )
 
-    # ── lessons ─────────────────────────────────────────────────────
     op.create_table(
         "lessons",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -221,15 +222,10 @@ def upgrade() -> None:
     op.create_index("ix_lessons_teacher_id", "lessons", ["teacher_id"])
     op.create_index("ix_lessons_period_id", "lessons", ["period_id"])
     op.create_index("ix_lessons_lesson_date", "lessons", ["lesson_date"])
-    # Composite index for the most common query (week view for one group).
-    op.create_index(
-        "ix_lessons_group_date", "lessons", ["group_id", "lesson_date"]
-    )
-    op.create_index(
-        "ix_lessons_teacher_date", "lessons", ["teacher_id", "lesson_date"]
-    )
 
-    # ── homework ────────────────────────────────────────────────────
+    op.create_index("ix_lessons_group_date", "lessons", ["group_id", "lesson_date"])
+    op.create_index("ix_lessons_teacher_date", "lessons", ["teacher_id", "lesson_date"])
+
     op.create_table(
         "homework",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -258,8 +254,6 @@ def upgrade() -> None:
     )
     op.create_index("ix_homework_lesson_id", "homework", ["lesson_id"])
 
-    # ── profiles: normalize grade/subject to FKs ────────────────────
-    # Add the new FK columns (nullable so existing rows stay valid).
     op.add_column(
         "profiles",
         sa.Column("class_group_id", sa.Integer(), nullable=True),
@@ -270,63 +264,27 @@ def upgrade() -> None:
     )
     op.create_foreign_key(
         "fk_profiles_class_group_id",
-        "profiles", "class_groups",
-        ["class_group_id"], ["id"],
+        "profiles",
+        "class_groups",
+        ["class_group_id"],
+        ["id"],
         ondelete="SET NULL",
     )
     op.create_foreign_key(
         "fk_profiles_subject_id",
-        "profiles", "subjects",
-        ["subject_id"], ["id"],
+        "profiles",
+        "subjects",
+        ["subject_id"],
+        ["id"],
         ondelete="SET NULL",
     )
     op.create_index("ix_profiles_class_group_id", "profiles", ["class_group_id"])
     op.create_index("ix_profiles_subject_id", "profiles", ["subject_id"])
 
-    # ─────────────────────────────────────────────────────────────────
-    # OPTIONAL DATA BACKFILL — uncomment if you have existing profiles
-    # with grade/subject strings you want to preserve.
-    #
-    # This creates class_groups / subjects from distinct string values
-    # and points the new FK columns at them. Adjust academic_year as
-    # appropriate for your current term.
-    # ─────────────────────────────────────────────────────────────────
-    #
-    # conn = op.get_bind()
-    # conn.execute(sa.text("""
-    #     INSERT INTO subjects (name, is_active, created_at)
-    #     SELECT DISTINCT subject, TRUE, NOW()
-    #     FROM profiles
-    #     WHERE subject IS NOT NULL AND subject <> ''
-    #     ON CONFLICT (name) DO NOTHING;
-    # """))
-    # conn.execute(sa.text("""
-    #     INSERT INTO class_groups (name, academic_year, is_active, created_at)
-    #     SELECT DISTINCT grade, '2025/2026', TRUE, NOW()
-    #     FROM profiles
-    #     WHERE grade IS NOT NULL AND grade <> ''
-    #     ON CONFLICT (name, academic_year) DO NOTHING;
-    # """))
-    # conn.execute(sa.text("""
-    #     UPDATE profiles p
-    #     SET class_group_id = cg.id
-    #     FROM class_groups cg
-    #     WHERE cg.name = p.grade AND cg.academic_year = '2025/2026';
-    # """))
-    # conn.execute(sa.text("""
-    #     UPDATE profiles p
-    #     SET subject_id = s.id
-    #     FROM subjects s
-    #     WHERE s.name = p.subject;
-    # """))
-
-    # Drop the old string columns.
     op.drop_column("profiles", "grade")
     op.drop_column("profiles", "subject")
 
-
 def downgrade() -> None:
-    # Restore the old string columns on profiles.
     op.add_column(
         "profiles",
         sa.Column("subject", sa.String(length=128), nullable=True),

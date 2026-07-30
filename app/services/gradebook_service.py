@@ -13,16 +13,12 @@ from app.models import (
 )
 from app.models.gradebook import SubmissionStatus, VisibilityLockLevel
 
-
-# ── Grades ──────────────────────────────────────────────────────────
-
 async def create_grade(db: AsyncSession, *, created_by_id: int, **fields) -> Grade:
     g = Grade(created_by_id=created_by_id, **fields)
     db.add(g)
     await db.commit()
     await db.refresh(g)
     return g
-
 
 async def update_grade(db: AsyncSession, grade: Grade, **fields) -> Grade:
     for k, v in fields.items():
@@ -32,20 +28,16 @@ async def update_grade(db: AsyncSession, grade: Grade, **fields) -> Grade:
     await db.refresh(grade)
     return grade
 
-
 async def delete_grade(db: AsyncSession, grade: Grade) -> None:
     await db.delete(grade)
     await db.commit()
 
-
 async def get_grade(db: AsyncSession, grade_id: int) -> Optional[Grade]:
     return await db.get(Grade, grade_id)
-
 
 async def list_grades_for_lesson(db: AsyncSession, lesson_id: int) -> list[Grade]:
     stmt = select(Grade).where(Grade.lesson_id == lesson_id)
     return list((await db.execute(stmt)).scalars().all())
-
 
 async def list_grades_for_student(db: AsyncSession, student_id: int) -> list[dict]:
     """A student's grades with subject name and lesson date - for the grade diary."""
@@ -69,16 +61,12 @@ async def list_grades_for_student(db: AsyncSession, student_id: int) -> list[dic
         for g, lesson in rows
     ]
 
-
 async def list_grades_for_lessons(db: AsyncSession, lesson_ids: list[int]) -> list[Grade]:
     """All grades for a set of lessons - for the gradebook grid over a period."""
     if not lesson_ids:
         return []
     stmt = select(Grade).where(Grade.lesson_id.in_(lesson_ids))
     return list((await db.execute(stmt)).scalars().all())
-
-
-# ── Attendance ──────────────────────────────────────────────────────
 
 async def upsert_attendance(
     db: AsyncSession, *, created_by_id: int,
@@ -104,7 +92,6 @@ async def upsert_attendance(
     await db.refresh(row)
     return row
 
-
 async def delete_attendance(db: AsyncSession, lesson_id: int, student_id: int) -> bool:
     """Remove an attendance mark (the "Clear" button). False if there was none."""
     row = (await db.execute(
@@ -119,11 +106,9 @@ async def delete_attendance(db: AsyncSession, lesson_id: int, student_id: int) -
     await db.commit()
     return True
 
-
 async def list_attendance_for_lesson(db: AsyncSession, lesson_id: int) -> list[Attendance]:
     stmt = select(Attendance).where(Attendance.lesson_id == lesson_id)
     return list((await db.execute(stmt)).scalars().all())
-
 
 async def list_attendance_for_lessons(db: AsyncSession, lesson_ids: list[int]) -> list[Attendance]:
     if not lesson_ids:
@@ -131,17 +116,13 @@ async def list_attendance_for_lessons(db: AsyncSession, lesson_ids: list[int]) -
     stmt = select(Attendance).where(Attendance.lesson_id.in_(lesson_ids))
     return list((await db.execute(stmt)).scalars().all())
 
-
-# ── Homework materials ──────────────────────────────────────────────
-
 async def add_material(db: AsyncSession, *, homework_id: int, title: str, url: str, kind: str) -> HomeworkMaterial:
-    # guard against column overflow (title 255 / url 512)
+
     m = HomeworkMaterial(homework_id=homework_id, title=(title or "")[:255], url=(url or "")[:512], kind=(kind or "file")[:16])
     db.add(m)
     await db.commit()
     await db.refresh(m)
     return m
-
 
 async def add_material_upload(
     db: AsyncSession, *, homework_id: int, title: str, kind: str,
@@ -157,11 +138,9 @@ async def add_material_upload(
     await db.refresh(m)
     return m
 
-
 async def list_materials(db: AsyncSession, homework_id: int) -> list[HomeworkMaterial]:
     stmt = select(HomeworkMaterial).where(HomeworkMaterial.homework_id == homework_id)
     return list((await db.execute(stmt)).scalars().all())
-
 
 async def delete_material(db: AsyncSession, material_id: int) -> bool:
     m = await db.get(HomeworkMaterial, material_id)
@@ -170,9 +149,6 @@ async def delete_material(db: AsyncSession, material_id: int) -> bool:
     await db.delete(m)
     await db.commit()
     return True
-
-
-# ── Homework submissions ────────────────────────────────────────────
 
 async def submit_homework(
     db: AsyncSession, *, homework_id: int, student_id: int, comment=None,
@@ -193,7 +169,7 @@ async def submit_homework(
             status=SubmissionStatus.SUBMITTED, comment=comment, submitted_at=now,
         )
         db.add(row)
-        await db.flush()  # assign row.id before we can re-select it below
+        await db.flush()
     else:
         row.status = SubmissionStatus.SUBMITTED
         row.comment = comment
@@ -202,11 +178,8 @@ async def submit_homework(
             delete(SubmissionAttachment).where(SubmissionAttachment.submission_id == row.id)
         )
     await db.commit()
-    # Plain refresh() only reloads scalar columns, not relationships — and
-    # response serialization (SubmissionRead.attachments) needs .attachments
-    # eagerly loaded, or it 500s with MissingGreenlet on an async session.
-    return await get_submission(db, row.id)
 
+    return await get_submission(db, row.id)
 
 async def add_submission_link(
     db: AsyncSession, *, submission_id: int, external_url: str, kind: str = "link",
@@ -220,7 +193,6 @@ async def add_submission_link(
     await db.commit()
     await db.refresh(a)
     return a
-
 
 async def add_submission_upload(
     db: AsyncSession, *, submission_id: int, kind: str,
@@ -237,7 +209,6 @@ async def add_submission_upload(
     await db.refresh(a)
     return a
 
-
 async def get_submission(db: AsyncSession, submission_id: int) -> Optional[HomeworkSubmission]:
     stmt = (
         select(HomeworkSubmission)
@@ -245,7 +216,6 @@ async def get_submission(db: AsyncSession, submission_id: int) -> Optional[Homew
         .options(selectinload(HomeworkSubmission.attachments))
     )
     return (await db.execute(stmt)).scalar_one_or_none()
-
 
 async def list_submissions_for_homework(db: AsyncSession, homework_id: int) -> list[HomeworkSubmission]:
     stmt = (
@@ -255,16 +225,13 @@ async def list_submissions_for_homework(db: AsyncSession, homework_id: int) -> l
     )
     return list((await db.execute(stmt)).scalars().all())
 
-
 async def get_submission_attachment(db: AsyncSession, attachment_id: int) -> Optional[SubmissionAttachment]:
     """Fetch for an ownership check — check permission on the result BEFORE deleting."""
     return await db.get(SubmissionAttachment, attachment_id)
 
-
 async def delete_submission_attachment_row(db: AsyncSession, attachment: SubmissionAttachment) -> None:
     await db.delete(attachment)
     await db.commit()
-
 
 async def grade_submission(
     db: AsyncSession, submission: HomeworkSubmission, *,
@@ -277,7 +244,7 @@ async def grade_submission(
     """
     submission.status = status
     if grade_value is not None:
-        # find the lesson the homework/classwork is tied to
+
         hw = await db.get(Homework, submission.homework_id)
         if hw is not None:
             g = Grade(
@@ -291,12 +258,8 @@ async def grade_submission(
             )
             db.add(g)
     await db.commit()
-    # Same MissingGreenlet trap as submit_homework() — refresh() doesn't
-    # reload relationships, and commit() expires them, so re-fetch eagerly.
+
     return await get_submission(db, submission.id)
-
-
-# ── Summary: who completed / who did not ─────────────────────────────
 
 async def homework_summary(db: AsyncSession, homework_id: int) -> dict:
     """
@@ -310,7 +273,6 @@ async def homework_summary(db: AsyncSession, homework_id: int) -> dict:
     if lesson is None:
         return None
 
-    # all students of the class
     stmt = (
         select(User.id, Profile.full_name)
         .join(Profile, Profile.user_id == User.id)
@@ -318,7 +280,6 @@ async def homework_summary(db: AsyncSession, homework_id: int) -> dict:
     )
     students = (await db.execute(stmt)).all()
 
-    # existing submissions + their grades
     subs = await list_submissions_for_homework(db, homework_id)
     sub_by_student = {s.student_id: s for s in subs}
 
@@ -352,8 +313,6 @@ async def homework_summary(db: AsyncSession, homework_id: int) -> dict:
         "students": out_students,
     }
 
-# ── Statistics ──────────────────────────────────────────────────────
-
 def _sou_from_counts(n5: int, n4: int, n3: int, n2: int) -> Optional[float]:
     """Learning level (SOU) by Simonov, %. None if there are no grades."""
     total = n5 + n4 + n3 + n2
@@ -362,13 +321,11 @@ def _sou_from_counts(n5: int, n4: int, n3: int, n2: int) -> Optional[float]:
     score = n5 * 1.0 + n4 * 0.64 + n3 * 0.36 + n2 * 0.16
     return round(score / total * 100, 1)
 
-
 def _avg_from_counts(n5: int, n4: int, n3: int, n2: int) -> Optional[float]:
     total = n5 + n4 + n3 + n2
     if total == 0:
         return None
     return round((5 * n5 + 4 * n4 + 3 * n3 + 2 * n2) / total, 2)
-
 
 async def class_stats_for_period(
     db: AsyncSession,
@@ -387,7 +344,6 @@ async def class_stats_for_period(
     from app.models import Lesson, Profile, User
     from app.models.gradebook import AttendanceStatus, SubmissionStatus, WorkCategory
 
-    # 1. class lessons for the period
     lesson_stmt = select(Lesson.id).where(
         Lesson.group_id == group_id,
         Lesson.lesson_date >= range_start,
@@ -395,7 +351,6 @@ async def class_stats_for_period(
     )
     lesson_ids = [r for (r,) in (await db.execute(lesson_stmt)).all()]
 
-    # 2. class students
     stu_stmt = (
         select(User.id, Profile.full_name)
         .join(Profile, Profile.user_id == User.id)
@@ -405,11 +360,9 @@ async def class_stats_for_period(
     students = (await db.execute(stu_stmt)).all()
     student_ids = [uid for uid, _ in students]
 
-    # 3. grades and attendance for those lessons
     grades = await list_grades_for_lessons(db, lesson_ids) if lesson_ids else []
     attendance = await list_attendance_for_lessons(db, lesson_ids) if lesson_ids else []
 
-    # ── per-student aggregates ──
     per_student = {}
     for uid, name in students:
         per_student[uid] = {
@@ -435,8 +388,6 @@ async def class_stats_for_period(
         elif a.status == AttendanceStatus.EXCUSED: s["excused"] += 1
         elif a.status == AttendanceStatus.LATE: s["lates"] += 1
 
-    # % of on-time homework per student: homework of the period's lessons that has
-    # a submission with status SUBMITTED/GRADED. On time = submitted_at <= due_date.
     from app.models import Homework
     hw_stmt = (
         select(Homework).where(
@@ -453,7 +404,6 @@ async def class_stats_for_period(
         sub_stmt = select(HomeworkSubmission).where(HomeworkSubmission.homework_id.in_(hw_ids))
         subs = list((await db.execute(sub_stmt)).scalars().all())
 
-    # per student: total homework in the period and how much was submitted on time
     total_hw = len(hw_ids)
     on_time = {uid: 0 for uid in student_ids}
     for sub in subs:
@@ -467,7 +417,6 @@ async def class_stats_for_period(
             if ok:
                 on_time[sub.student_id] += 1
 
-    # ── assemble StudentStats + class counters ──
     cls_n5 = cls_n4 = cls_n3 = cls_n2 = 0
     att = {"present": 0, "absent": 0, "late": 0, "excused": 0}
     for a in attendance:
@@ -477,9 +426,9 @@ async def class_stats_for_period(
         elif a.status == AttendanceStatus.EXCUSED: att["excused"] += 1
 
     students_out = []
-    # class quality/performance is computed over students who have grades
-    passing = 0        # no failing grades
-    quality = 0        # only 4/5 on average
+
+    passing = 0
+    quality = 0
     rated_students = 0
 
     for uid, name in students:
@@ -489,12 +438,11 @@ async def class_stats_for_period(
         avg = _avg_from_counts(s["n5"], s["n4"], s["n3"], s["n2"])
         sou = _sou_from_counts(s["n5"], s["n4"], s["n3"], s["n2"])
 
-        # performance/quality is computed from the student's average grade
         if gc > 0:
             rated_students += 1
             if s["n2"] == 0:
                 passing += 1
-            if avg is not None and avg >= 3.5:  # "good and excellent" - average >= 3.5
+            if avg is not None and avg >= 3.5:
                 quality += 1
 
         hw_pct = round(on_time[uid] / total_hw * 100, 1) if total_hw else None
@@ -528,9 +476,6 @@ async def class_stats_for_period(
         },
         "students": students_out,
     }
-
-
-# ── Diary: assignments feed ────────────────────────────────────────────
 
 async def list_assignments(
     db: AsyncSession, *, student_id: int, category: Optional[str] = None,
@@ -633,7 +578,6 @@ async def list_assignments(
         })
     return out
 
-
 async def list_group_students_overview(
     db: AsyncSession, *, group_id: int, teacher_id: Optional[int] = None,
     category: Optional[str] = None, search: Optional[str] = None,
@@ -689,13 +633,9 @@ async def list_group_students_overview(
         })
     return out
 
-
-# ── Visibility lock ─────────────────────────────────────────────────────
-
 async def get_visibility_lock(db: AsyncSession, student_id: int) -> Optional[HomeworkVisibilityLock]:
     stmt = select(HomeworkVisibilityLock).where(HomeworkVisibilityLock.student_id == student_id)
     return (await db.execute(stmt)).scalar_one_or_none()
-
 
 async def set_visibility_lock(
     db: AsyncSession, *, student_id: int, level: VisibilityLockLevel,

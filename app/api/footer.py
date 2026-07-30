@@ -22,17 +22,14 @@ from app.services import storage_service
 router = APIRouter()
 
 ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
-MAX_BYTES = 5 * 1024 * 1024  # 5 MB
-
+MAX_BYTES = 5 * 1024 * 1024
 
 def _is_admin(user) -> bool:
     return user.role in (UserRole.ADMIN, UserRole.DEPUTY_ADMIN, UserRole.SUPERADMIN)
 
-
 def _assert_admin(user):
     if not _is_admin(user):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Недостаточно прав.")
-
 
 async def _get_or_create(db: AsyncSession) -> FooterContent:
     row = await db.get(FooterContent, 1)
@@ -41,7 +38,6 @@ async def _get_or_create(db: AsyncSession) -> FooterContent:
         db.add(row)
         await db.flush()
     return row
-
 
 @router.get("/footer", response_model=FooterRead)
 async def get_footer(
@@ -56,7 +52,6 @@ async def get_footer(
         updated_at=row.updated_at,
     )
 
-
 @router.put("/footer", response_model=FooterRead)
 async def update_footer(
     payload: FooterUpdate,
@@ -70,7 +65,6 @@ async def update_footer(
     await db.commit()
     await db.refresh(row)
     return FooterRead(contacts=row.contacts, photos=row.photos, updated_at=row.updated_at)
-
 
 @router.post("/uploads/image", response_model=UploadedFile)
 async def upload_image(
@@ -87,8 +81,6 @@ async def upload_image(
     if len(data) > MAX_BYTES:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Файл больше 5 МБ")
 
-    # Store in object storage (MinIO) so it survives deploys. Served
-    # publicly via /api/v1/media/... (keys prefixed with "footer/").
     content_type = file.content_type or "application/octet-stream"
     key = storage_service.build_key("footer", current_user.id, file.filename)
     await storage_service.upload_fileobj(

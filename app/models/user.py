@@ -17,9 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.roles import AdminPermission, UserRole
 from app.db.session import Base
 
-# ── Trial duration constant ──────────────────────────────────────────
 NOVICE_TRIAL_DAYS = 2
-
 
 class User(Base):
     """Core user record — identity, credentials, role."""
@@ -41,7 +39,6 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
-    # Trial period tracking (set automatically when role == NOVICE)
     trial_started_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
     )
@@ -69,22 +66,19 @@ class User(Base):
         foreign_keys="AdminPermissionGrant.user_id",
     )
 
-    # Parent → children (this user is the parent)
     children_links: Mapped[List["ParentChild"]] = relationship(
         "ParentChild",
         back_populates="parent",
         foreign_keys="ParentChild.parent_id",
         cascade="all, delete-orphan",
     )
-    # Child → parents (this user is the child)
+
     parent_links: Mapped[List["ParentChild"]] = relationship(
         "ParentChild",
         back_populates="child",
         foreign_keys="ParentChild.child_id",
         cascade="all, delete-orphan",
     )
-
-    # ── Trial helpers ────────────────────────────────────────────────
 
     @property
     def trial_expires_at(self) -> Optional[datetime]:
@@ -114,7 +108,6 @@ class User(Base):
     def __repr__(self) -> str:
         return f"<User id={self.id} email={self.email} role={self.role}>"
 
-
 class Profile(Base):
     """Personal profile data: full name, contacts, class, subject."""
 
@@ -130,7 +123,6 @@ class Profile(Base):
 
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     phone: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
-
 
     school: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
@@ -152,12 +144,10 @@ class Profile(Base):
         "Subject", foreign_keys=[subject_id]
     )
 
-    # Parent-specific
     child_ids: Mapped[Optional[str]] = mapped_column(
         String(255), nullable=True
-    )  # CSV of user ids
+    )
 
-    # Common
     avatar_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     bio: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
 
@@ -172,7 +162,6 @@ class Profile(Base):
     )
 
     user: Mapped["User"] = relationship("User", back_populates="profile")
-
 
 class ParentChild(Base):
     """
@@ -203,7 +192,6 @@ class ParentChild(Base):
     child: Mapped["User"] = relationship(
         "User", back_populates="parent_links", foreign_keys=[child_id]
     )
-
 
 class AdminPermissionGrant(Base):
     """
@@ -237,7 +225,6 @@ class AdminPermissionGrant(Base):
         "User", back_populates="admin_permissions", foreign_keys=[user_id]
     )
 
-
 class SchoolNews(Base):
 
     __tablename__ = "school_news"
@@ -245,7 +232,7 @@ class SchoolNews(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     content: Mapped[str] = mapped_column(String(2048), nullable=False)
-    path_to_file: Mapped[str] = mapped_column(String(255), nullable=True)  # optional
+    path_to_file: Mapped[str] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, nullable=False
     )

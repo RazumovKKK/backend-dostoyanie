@@ -17,20 +17,12 @@ from app.core.roles import (
 from app.core.security import hash_password, verify_password
 from app.models import AdminPermissionGrant, ClassGroup, ParentChild, Profile, User
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Standard eager-load options
-#  Profile carries class_group + subject refs that ProfileRead serializes,
-#  so they must be loaded on the async session to avoid lazy-load errors.
-# ──────────────────────────────────────────────────────────────────────
-
 def _user_load_options():
     return [
         selectinload(User.profile).selectinload(Profile.class_group),
         selectinload(User.profile).selectinload(Profile.subject_ref),
         selectinload(User.admin_permissions),
     ]
-
 
 def _user_profile_only_options():
     """Same as above but without admin_permissions (for list queries)."""
@@ -39,17 +31,11 @@ def _user_profile_only_options():
         selectinload(User.profile).selectinload(Profile.subject_ref),
     ]
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Lookup
-# ──────────────────────────────────────────────────────────────────────
-
 async def get_user_by_id(db: AsyncSession, user_id: int) -> Optional[User]:
     result = await db.execute(
         select(User).where(User.id == user_id).options(*_user_load_options())
     )
     return result.scalar_one_or_none()
-
 
 async def get_user_by_email(db: AsyncSession, email: str) -> Optional[User]:
     result = await db.execute(
@@ -59,7 +45,6 @@ async def get_user_by_email(db: AsyncSession, email: str) -> Optional[User]:
     )
     return result.scalar_one_or_none()
 
-
 async def authenticate(db: AsyncSession, email: str, password: str) -> Optional[User]:
     user = await get_user_by_email(db, email)
     if not user or not user.is_active:
@@ -67,12 +52,6 @@ async def authenticate(db: AsyncSession, email: str, password: str) -> Optional[
     if not verify_password(password, user.hashed_password):
         return None
     return user
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Listing — keeps the `grade` query param (string) for API compat,
-#  but resolves it through a ClassGroup join instead of Profile.grade.
-# ──────────────────────────────────────────────────────────────────────
 
 async def list_users(
     db: AsyncSession,
@@ -87,7 +66,6 @@ async def list_users(
     stmt = select(User).options(*_user_profile_only_options())
     count_stmt = select(func.count(User.id))
 
-    # Single role filter
     if role is not None:
         stmt = stmt.where(User.role == role)
         count_stmt = count_stmt.where(User.role == role)
@@ -116,7 +94,7 @@ async def list_users(
         )
 
     if grade:
-        # Resolve the legacy `grade` string by joining ClassGroup and matching name.
+
         pattern_grade = f"%{grade.lower()}%"
         if not need_profile_join:
             stmt = stmt.join(Profile, isouter=True)
@@ -133,7 +111,6 @@ async def list_users(
     stmt = stmt.order_by(User.id.desc()).offset((page - 1) * size).limit(size)
     result = await db.execute(stmt)
     return list(result.scalars().unique().all()), total
-
 
 async def list_users_mixed(
     db: AsyncSession,
@@ -195,11 +172,6 @@ async def list_users_mixed(
     result = await db.execute(stmt)
     return list(result.scalars().unique().all()), total
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Create / update
-# ──────────────────────────────────────────────────────────────────────
-
 async def create_user(
     db: AsyncSession,
     *,
@@ -250,9 +222,8 @@ async def create_user(
             db.add(AdminPermissionGrant(user_id=user.id, permission=perm))
 
     await db.commit()
-    # Reload with all eager-loaded relations needed for serialization.
-    return await get_user_by_id(db, user.id)
 
+    return await get_user_by_id(db, user.id)
 
 def _default_permissions_for_role(role: UserRole) -> set[AdminPermission]:
     if role == UserRole.SUPERADMIN:
@@ -262,7 +233,6 @@ def _default_permissions_for_role(role: UserRole) -> set[AdminPermission]:
     if role == UserRole.ADMIN:
         return DEFAULT_ADMIN_PERMISSIONS
     return set()
-
 
 async def update_user(
     db: AsyncSession,
@@ -297,15 +267,9 @@ async def update_user(
     await db.commit()
     return await get_user_by_id(db, user.id)
 
-
 async def delete_user(db: AsyncSession, user: User) -> None:
     await db.delete(user)
     await db.commit()
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Permissions
-# ──────────────────────────────────────────────────────────────────────
 
 async def get_user_permissions(db: AsyncSession, user: User) -> set[AdminPermission]:
     """Effective permissions for a user (superadmin = all)."""
@@ -318,7 +282,6 @@ async def get_user_permissions(db: AsyncSession, user: User) -> set[AdminPermiss
         )
     )
     return {row[0] for row in result.all()}
-
 
 async def set_user_permissions(
     db: AsyncSession,
@@ -344,7 +307,6 @@ async def set_user_permissions(
     await db.commit()
     return new_perms
 
-
 def has_permission(
     user: User,
     permission: AdminPermission,
@@ -355,11 +317,6 @@ def has_permission(
     if permissions is None:
         permissions = {g.permission for g in user.admin_permissions}
     return permission in permissions
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Parent-Child linking
-# ──────────────────────────────────────────────────────────────────────
 
 async def link_parent_to_children(
     db: AsyncSession,
@@ -393,7 +350,6 @@ async def link_parent_to_children(
         await db.flush()
     return links
 
-
 async def get_children_of_parent(db: AsyncSession, parent_id: int) -> list[User]:
     """Return all child users linked to a parent."""
     result = await db.execute(
@@ -404,7 +360,6 @@ async def get_children_of_parent(db: AsyncSession, parent_id: int) -> list[User]
     )
     return list(result.scalars().unique().all())
 
-
 async def list_children_for_registration(
     db: AsyncSession,
     search: Optional[str] = None,
@@ -413,7 +368,7 @@ async def list_children_for_registration(
     stmt = (
         select(User)
         .where(User.role.in_([UserRole.STUDENT, UserRole.NOVICE]))
-        .where(User.is_active == True)  # noqa: E712
+        .where(User.is_active == True)
         .options(*_user_profile_only_options())
         .order_by(User.id.desc())
         .limit(200)

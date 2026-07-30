@@ -61,11 +61,6 @@ from app.services import schedule_service
 from app.api.deps import require_admin_or_teacher
 router = APIRouter()
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Catalogs — listing is open to authenticated users; writes admin-only
-# ──────────────────────────────────────────────────────────────────────
-
 @router.get("/subjects", response_model=list[SubjectRead])
 async def list_subjects(
     current_user: CurrentUser,
@@ -73,7 +68,6 @@ async def list_subjects(
     include_inactive: bool = False,
 ):
     return await schedule_service.list_subjects(db, include_inactive=include_inactive)
-
 
 @router.post(
     "/subjects",
@@ -92,7 +86,6 @@ async def create_subject(
     await db.refresh(subj)
     return subj
 
-
 @router.get("/groups", response_model=list[ClassGroupRead])
 async def list_groups(
     current_user: CurrentUser,
@@ -100,7 +93,6 @@ async def list_groups(
     academic_year: Optional[str] = None,
 ):
     return await schedule_service.list_class_groups(db, academic_year=academic_year)
-
 
 @router.post(
     "/groups",
@@ -119,14 +111,12 @@ async def create_group(
     await db.refresh(grp)
     return grp
 
-
 @router.get("/periods", response_model=list[TimePeriodRead])
 async def list_periods(
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await schedule_service.list_time_periods(db)
-
 
 @router.post(
     "/periods",
@@ -145,11 +135,6 @@ async def create_period(
     await db.refresh(p)
     return p
 
-
-# ──────────────────────────────────────────────────────────────────────
-#  Templates (admin only)
-# ──────────────────────────────────────────────────────────────────────
-
 @router.post(
     "/templates",
     response_model=ScheduleTemplateRead,
@@ -157,7 +142,7 @@ async def create_period(
 )
 async def create_template(
     payload: ScheduleTemplateCreate,
-    current_user: Annotated["User", Depends(require_admin_tier())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_tier())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     try:
@@ -167,7 +152,6 @@ async def create_template(
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
     return tpl
-
 
 @router.get("/templates", response_model=list[ScheduleTemplateRead])
 async def list_templates(
@@ -180,14 +164,13 @@ async def list_templates(
         db, group_id=group_id, on_date=on_date
     )
 
-
 @router.post(
     "/templates/generate",
     response_model=GenerateLessonsResult,
 )
 async def generate_lessons(
     payload: GenerateLessonsRequest,
-    current_user: Annotated["User", Depends(require_admin_tier())],  # noqa: F821
+    current_user: Annotated["User", Depends(require_admin_tier())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     try:
@@ -207,11 +190,6 @@ async def generate_lessons(
         range_start=payload.range_start,
         range_end=payload.range_end,
     )
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Week view — the main read endpoint for the frontend grid
-# ──────────────────────────────────────────────────────────────────────
 
 @router.get("/week", response_model=WeekScheduleResponse)
 async def get_week(
@@ -237,7 +215,6 @@ async def get_week(
         db, current_user, range_start, range_end, group_id, teacher_id, include_assignments
     )
 
-
 @router.get("/day", response_model=WeekScheduleResponse)
 async def get_day(
     current_user: CurrentUser,
@@ -249,7 +226,6 @@ async def get_day(
     return await _build_range_view(
         db, current_user, on_date, on_date, group_id, teacher_id
     )
-
 
 @router.get("/month", response_model=WeekScheduleResponse)
 async def get_month(
@@ -264,7 +240,6 @@ async def get_month(
         db, current_user, range_start, range_end, group_id, teacher_id
     )
 
-
 async def _build_range_view(
     db: AsyncSession,
     current_user,
@@ -274,7 +249,7 @@ async def _build_range_view(
     teacher_id: Optional[int],
     include_assignments: bool = False,
 ) -> WeekScheduleResponse:
-    # Auto-resolve scope based on role if caller didn't specify.
+
     if group_id is None and teacher_id is None:
         if current_user.role in (UserRole.STUDENT, UserRole.NOVICE):
             group_id = await schedule_service.resolve_user_group_id(db, current_user)
@@ -286,13 +261,12 @@ async def _build_range_view(
         elif current_user.role == UserRole.TEACHER:
             teacher_id = current_user.id
         else:
-            # Parents (and anyone else) must explicitly choose a child's group.
+
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
                 "Provide group_id or teacher_id.",
             )
 
-    # Authorization: non-admins can only read their own scope.
     is_admin = current_user.role in (
         UserRole.ADMIN, UserRole.DEPUTY_ADMIN, UserRole.SUPERADMIN
     )
@@ -304,15 +278,14 @@ async def _build_range_view(
                     status.HTTP_403_FORBIDDEN, "You can only view your own schedule."
                 )
         elif current_user.role == UserRole.TEACHER:
-            # Teachers may see any group's schedule (legitimate need) but if
-            # filtering by teacher_id, it must be themselves.
+
             if teacher_id is not None and teacher_id != current_user.id:
                 raise HTTPException(
                     status.HTTP_403_FORBIDDEN,
                     "Teachers can only view their own teacher schedule.",
                 )
         elif current_user.role == UserRole.PARENT:
-            # Parents may only view the class of one of their linked children.
+
             children = await user_service.get_children_of_parent(db, current_user.id)
             child_group_ids = {
                 c.profile.class_group_id
@@ -325,7 +298,7 @@ async def _build_range_view(
                     "Родитель может смотреть только расписание своих детей.",
                 )
         else:
-            # Unknown non-admin role → deny by default.
+
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN, "Not allowed to view this schedule."
             )
@@ -351,9 +324,6 @@ async def _build_range_view(
         lessons=lessons,
         non_working_days=non_working,
     )
-# ──────────────────────────────────────────────────────────────────────
-#  Per-lesson endpoints (admin/teacher write, anyone in scope can read)
-# ──────────────────────────────────────────────────────────────────────
 
 @router.post(
     "/lessons",
@@ -366,7 +336,7 @@ async def create_lesson(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     data = payload.model_dump()
-    # A teacher can only create a lesson with themselves as the teacher.
+
     if current_user.role == UserRole.TEACHER:
         data["teacher_id"] = current_user.id
     try:
@@ -376,7 +346,7 @@ async def create_lesson(
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
     full = await schedule_service.get_lesson(db, lesson.id)
-    # notify the class and parents about the new lesson (failures do not block the response)
+
     try:
         await notification_events.notify_lesson_added(
             db,
@@ -384,10 +354,9 @@ async def create_lesson(
             subject_name=full.subject.name if full.subject else "предмет",
             on_date=full.lesson_date,
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     return full
-
 
 @router.patch("/lessons/{lesson_id}", response_model=LessonRead)
 async def update_lesson(
@@ -412,8 +381,6 @@ async def update_lesson(
             "Only admins or the assigned teacher can edit this lesson.",
         )
 
-    # Teachers may change subject/room/topic/timing of their own lesson,
-    # but cannot reassign it to a different teacher.
     if is_assigned_teacher and not is_admin:
         forbidden = {"teacher_id", "period_id"}
         sent = {k for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
@@ -430,11 +397,6 @@ async def update_lesson(
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
     return await schedule_service.get_lesson(db, lesson.id)
-
-
-# ──────────────────────────────────────────────────────────────────────
-#  Homework
-# ──────────────────────────────────────────────────────────────────────
 
 @router.put(
     "/lessons/{lesson_id}/homework",
@@ -470,7 +432,6 @@ async def set_homework(
         attachment_url=payload.attachment_url,
     )
 
-
 @router.delete(
     "/lessons/{lesson_id}/homework",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -494,7 +455,6 @@ async def delete_homework(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed")
 
     await schedule_service.delete_homework(db, lesson)
-
 
 @router.put(
     "/lessons/{lesson_id}/classwork",
@@ -530,7 +490,6 @@ async def set_classwork(
         attachment_url=payload.attachment_url,
     )
 
-
 @router.delete(
     "/lessons/{lesson_id}/classwork",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -555,8 +514,7 @@ async def delete_classwork(
 
     await schedule_service.delete_classwork(db, lesson)
 
-
-@router.post(  # noqa: F821
+@router.post(
     "/lessons/recurring",
     response_model=RecurringLessonResult,
     status_code=status.HTTP_201_CREATED,
@@ -580,7 +538,7 @@ async def create_recurring_lesson(
     current_user: Annotated["User", Depends(require_admin_or_teacher())],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    # A teacher can only create a series for themselves.
+
     teacher_id = (
         current_user.id
         if current_user.role == UserRole.TEACHER
@@ -592,7 +550,7 @@ async def create_recurring_lesson(
             created_by_id=current_user.id,
             group_id=payload.group_id,
             subject_id=payload.subject_id,
-            teacher_id=teacher_id,            #
+            teacher_id=teacher_id,
             lesson_date=payload.lesson_date,
             until_date=payload.until_date,
             starts_at=payload.starts_at,
@@ -615,8 +573,6 @@ async def create_recurring_lesson(
             )
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
 
-    # notify the class and parents about the new lessons in the series (when count>1 the
-    # subject name is not used in the text, so it is not fetched)
     if occ_dates:
         try:
             await notification_events.notify_lesson_added(
@@ -626,7 +582,7 @@ async def create_recurring_lesson(
                 on_date=min(occ_dates),
                 count=len(occ_dates),
             )
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
 
     return RecurringLessonResult(
@@ -636,8 +592,7 @@ async def create_recurring_lesson(
         occurrence_dates=occ_dates,
     )
 
-
-@router.delete("/lessons/{lesson_id}", status_code=status.HTTP_200_OK)  # noqa: F821
+@router.delete("/lessons/{lesson_id}", status_code=status.HTTP_200_OK)
 async def delete_lesson(
     lesson_id: int,
     current_user: Annotated["User", Depends(require_admin_or_teacher())],
@@ -651,7 +606,6 @@ async def delete_lesson(
     if lesson is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lesson not found")
 
-    # A teacher can only delete their own lessons.
     if current_user.role == UserRole.TEACHER and lesson.teacher_id != current_user.id:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
@@ -678,7 +632,6 @@ async def list_group_students(
     students = await schedule_service.get_group_students(db, group_id)
     return [UserRead.model_validate(u) for u in students]
 
-
 @router.get(
     "/groups/{group_id}/lessons/count",
     dependencies=[Depends(require_admin_tier())],
@@ -692,7 +645,6 @@ async def count_group_lessons_endpoint(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Класс не найден")
     count = await schedule_service.count_group_lessons(db, group_id)
     return {"group_id": group_id, "lessons": count}
-
 
 @router.patch(
     "/groups/{group_id}",
@@ -714,7 +666,6 @@ async def update_group(
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
     return group
-
 
 @router.post(
     "/groups/{group_id}/reassign-lessons",
@@ -742,7 +693,6 @@ async def reassign_group_lessons_endpoint(
     )
     return {"moved": moved, "conflicts": conflicts, "conflict_count": len(conflicts)}
 
-
 @router.delete(
     "/groups/{group_id}/lessons",
     dependencies=[Depends(require_admin_tier())],
@@ -756,7 +706,6 @@ async def delete_group_lessons_endpoint(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Класс не найден")
     deleted = await schedule_service.delete_group_lessons(db, group_id)
     return {"deleted": deleted}
-
 
 @router.delete(
     "/groups/{group_id}",
@@ -791,7 +740,7 @@ async def delete_group(
     try:
         await schedule_service.delete_class_group(db, group, force=force)
     except ValueError as exc:
-        # Non-empty group without force → structured 409 the frontend reads.
+
         students = getattr(exc, "students", None)
         lessons = getattr(exc, "lessons", None)
         if students is not None or lessons is not None:
@@ -805,7 +754,6 @@ async def delete_group(
             )
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
     return JSONResponse(status_code=status.HTTP_200_OK, content={"deleted": True})
-
 
 @router.delete(
     "/subjects/{subject_id}",

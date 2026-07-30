@@ -10,9 +10,6 @@ from app.models.notifications import NotificationType
 from app.core.roles import UserRole
 from app.services import notification_service
 
-
-# ── Targeted events (called from business logic) ──────────────────
-
 async def notify_grade_posted(db: AsyncSession, *, student_id: int, subject_name: str, value: int):
     """To the student and their parents - a grade was posted."""
     recipients = [student_id]
@@ -27,7 +24,6 @@ async def notify_grade_posted(db: AsyncSession, *, student_id: int, subject_name
             link="/page/grades",
         )
 
-
 async def notify_submission_received(
     db: AsyncSession, *, teacher_id: int, student_name: str, subject_name: str, category: str,
 ):
@@ -39,7 +35,6 @@ async def notify_submission_received(
         body=f"{student_name} сдал(а) {label} по предмету «{subject_name}» — ждёт проверки.",
         link="/page/grades",
     )
-
 
 async def notify_work_reviewed(
     db: AsyncSession, *, student_id: int, subject_name: str, category: str,
@@ -58,7 +53,6 @@ async def notify_work_reviewed(
             title=f"Работа проверена: {subject_name}",
             body=body, link="/page/diary",
         )
-
 
 async def notify_lesson_added(
     db: AsyncSession, *, group_id: int, subject_name: str, on_date: date, count: int = 1,
@@ -84,7 +78,6 @@ async def notify_lesson_added(
         dedup_key=f"lesson-added-{group_id}-{on_date.isoformat()}-{count}",
     )
 
-
 async def notify_absence(db: AsyncSession, *, student_id: int, subject_name: str, on_date: date):
     """To parents - the child missed a lesson (unexcused)."""
     parents = await _parents_of(db, student_id)
@@ -97,15 +90,11 @@ async def notify_absence(db: AsyncSession, *, student_id: int, subject_name: str
             dedup_key=f"{student_id}-{on_date.isoformat()}-{subject_name}",
         )
 
-
-# ── Scheduled events (triggered by the scheduler) ────────────────────────
-
 async def notify_lessons_tomorrow(db: AsyncSession):
     """Morning digest: who has lessons tomorrow."""
     tomorrow = date.today() + timedelta(days=1)
     dedup = tomorrow.isoformat()
 
-    # tomorrow's lessons grouped by class
     stmt = select(Lesson).where(Lesson.lesson_date == tomorrow)
     lessons = list((await db.execute(stmt)).scalars().all())
     if not lessons:
@@ -118,7 +107,7 @@ async def notify_lessons_tomorrow(db: AsyncSession):
     created = 0
     for group_id, group_lessons in by_group.items():
         n = len(group_lessons)
-        # class students + their parents
+
         student_ids = await _student_ids_of_group(db, group_id)
         recipients = list(student_ids)
         for sid in student_ids:
@@ -131,7 +120,6 @@ async def notify_lessons_tomorrow(db: AsyncSession):
             link="/page/schedule", dedup_key=dedup,
         )
     return created
-
 
 async def notify_homework_due(db: AsyncSession):
     """Homework due tomorrow. To the student and parents."""
@@ -160,7 +148,6 @@ async def notify_homework_due(db: AsyncSession):
         )
     return created
 
-
 async def notify_academic_year_setup(db: AsyncSession):
     """
     Early September - remind admins to set up holidays and moved days off if
@@ -170,7 +157,7 @@ async def notify_academic_year_setup(db: AsyncSession):
     from app.models.academic import PeriodType
 
     today = date.today()
-    # send only in September
+
     if today.month != 9:
         return 0
 
@@ -193,9 +180,6 @@ async def notify_academic_year_setup(db: AsyncSession):
         link="/admin/academic", dedup_key=dedup,
     )
 
-
-# ── helpers ─────────────────────────────────────────────────────────
-
 async def _parents_of(db: AsyncSession, student_id: int) -> list[User]:
     from app.models.user import ParentChild
     stmt = (
@@ -205,13 +189,11 @@ async def _parents_of(db: AsyncSession, student_id: int) -> list[User]:
     )
     return list((await db.execute(stmt)).scalars().unique().all())
 
-
 async def _student_ids_of_group(db: AsyncSession, group_id: int) -> list[int]:
     stmt = select(User.id).join(Profile, Profile.user_id == User.id).where(
         Profile.class_group_id == group_id
     )
     return [uid for (uid,) in (await db.execute(stmt)).all()]
-
 
 async def _admin_ids(db: AsyncSession) -> list[int]:
     stmt = select(User.id).where(

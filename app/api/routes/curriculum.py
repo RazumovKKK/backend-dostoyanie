@@ -14,10 +14,8 @@ from app.services import curriculum_service, storage_service
 
 router = APIRouter()
 
-
 def _is_admin(user) -> bool:
     return user.role in (UserRole.ADMIN, UserRole.DEPUTY_ADMIN, UserRole.SUPERADMIN)
-
 
 def _assert_can_edit_subject(user, subject_id: int):
     """
@@ -36,7 +34,6 @@ def _assert_can_edit_subject(user, subject_id: int):
         return
     raise HTTPException(status.HTTP_403_FORBIDDEN, "Недостаточно прав.")
 
-
 @router.get("/tree", response_model=list[TopicNode])
 async def get_tree(
     current_user: CurrentUser,
@@ -44,11 +41,10 @@ async def get_tree(
     subject_id: int | None = Query(None),
     quarter_id: int | None = Query(None),
 ):
-    # Until a subject/quarter is chosen, return an empty tree rather than a 422.
+
     if subject_id is None or quarter_id is None:
         return []
     return await curriculum_service.get_tree(db, subject_id=subject_id, quarter_id=quarter_id)
-
 
 @router.post(
     "/topics", response_model=TopicNode, status_code=status.HTTP_201_CREATED,
@@ -61,13 +57,12 @@ async def create_topic(
 ):
     _assert_can_edit_subject(current_user, payload.subject_id)
     t = await curriculum_service.create_topic(db, **payload.model_dump())
-    # return it as a node without children (just created)
+
     return {
         "id": t.id, "subject_id": t.subject_id, "quarter_id": t.quarter_id,
         "parent_id": t.parent_id, "title": t.title, "note": t.note,
         "position": t.position, "materials": t.materials or [], "children": [],
     }
-
 
 @router.patch(
     "/topics/{topic_id}", response_model=TopicNode,
@@ -90,7 +85,6 @@ async def update_topic(
         "position": t.position, "materials": t.materials or [], "children": [],
     }
 
-
 @router.delete(
     "/topics/{topic_id}", status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_admin_or_teacher())],
@@ -105,7 +99,6 @@ async def delete_topic(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Тема не найдена")
     _assert_can_edit_subject(current_user, t.subject_id)
     await curriculum_service.delete_topic(db, t)
-
 
 @router.post("/uploads/file", dependencies=[Depends(require_admin_or_teacher())])
 async def upload_curriculum_file(

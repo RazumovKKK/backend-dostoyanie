@@ -10,7 +10,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship,backref
 
 from app.db.session import Base
 
-
 class CurriculumTopic(Base):
     """
     A node in the topic tree. Tied to a subject and a quarter (an academic_period
@@ -31,11 +30,11 @@ class CurriculumTopic(Base):
     subject_id: Mapped[int] = mapped_column(
         ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    # quarter = academic_periods.id (with kind='quarter')
+
     quarter_id: Mapped[int] = mapped_column(
         ForeignKey("academic_periods.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    # self-reference for the tree
+
     parent_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("curriculum_topics.id", ondelete="CASCADE"), nullable=True, index=True
     )
@@ -43,15 +42,13 @@ class CurriculumTopic(Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    # topic attachments: list of {title, url, kind, filename} (files in MinIO / links)
+
     materials: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    # child nodes
-    # child nodes
     children: Mapped[List["CurriculumTopic"]] = relationship(
         "CurriculumTopic",
         cascade="all, delete-orphan",

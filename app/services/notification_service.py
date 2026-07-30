@@ -9,7 +9,6 @@ from app.models import Notification, User
 from app.models.notifications import NotificationType
 from app.services import mail_service
 
-
 async def create_notification(
     db: AsyncSession,
     *,
@@ -57,7 +56,6 @@ async def create_notification(
     await db.refresh(n)
     return n
 
-
 async def bulk_notify(
     db: AsyncSession,
     *,
@@ -80,9 +78,6 @@ async def bulk_notify(
             created += 1
     return created
 
-
-# ── Feed (notification bell) ──────────────────────────────────────────────
-
 async def list_for_user(db: AsyncSession, user_id: int, *, limit: int = 30) -> list[Notification]:
     stmt = (
         select(Notification)
@@ -92,13 +87,11 @@ async def list_for_user(db: AsyncSession, user_id: int, *, limit: int = 30) -> l
     )
     return list((await db.execute(stmt)).scalars().all())
 
-
 async def unread_count(db: AsyncSession, user_id: int) -> int:
     stmt = select(func.count(Notification.id)).where(
         Notification.user_id == user_id, Notification.is_read.is_(False)
     )
     return int((await db.execute(stmt)).scalar_one())
-
 
 async def mark_read(db: AsyncSession, user_id: int, notification_id: int) -> bool:
     n = await db.get(Notification, notification_id)
@@ -107,7 +100,6 @@ async def mark_read(db: AsyncSession, user_id: int, notification_id: int) -> boo
     n.is_read = True
     await db.commit()
     return True
-
 
 async def mark_all_read(db: AsyncSession, user_id: int) -> int:
     res = await db.execute(

@@ -12,9 +12,8 @@ down_revision = "d3a8b1f6c920"
 branch_labels = None
 depends_on = None
 
-
 def upgrade() -> None:
-    # homework_submissions (created first - grades.submission_id references it)
+
     op.create_table(
         "homework_submissions",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -33,7 +32,6 @@ def upgrade() -> None:
     op.create_index("ix_submission_student", "homework_submissions", ["student_id"])
     op.create_index(op.f("ix_homework_submissions_homework_id"), "homework_submissions", ["homework_id"])
 
-    # grades
     op.create_table(
         "grades",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -56,7 +54,6 @@ def upgrade() -> None:
     op.create_index("ix_grade_lesson_student", "grades", ["lesson_id", "student_id"])
     op.create_index("ix_grade_student", "grades", ["student_id"])
 
-    # attendance
     op.create_table(
         "attendance",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -74,7 +71,6 @@ def upgrade() -> None:
         sa.UniqueConstraint("lesson_id", "student_id", name="uq_attendance_lesson_student"),
     )
 
-    # homework_materials
     op.create_table(
         "homework_materials",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -86,7 +82,6 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["homework_id"], ["homework.id"], ondelete="CASCADE"),
     )
     op.create_index(op.f("ix_homework_materials_homework_id"), "homework_materials", ["homework_id"])
-
 
 def downgrade() -> None:
     op.drop_table("homework_materials")
